@@ -21,6 +21,11 @@ from .db import now_iso
 from .matching import normalize
 
 MAX_DEPTH = 3
+#: Quellen, die nur einzeln auf ausdrückliche Anfrage laufen – nie in Sammel- oder automatischen Folgesuchen
+#: (Handelsregister: höchstens 60 Abrufe je Stunde laut Nutzungsordnung)
+MANUAL_ONLY = {"handelsregister"}
+#: Obergrenze je Sammelfreigabe („alle offenen Folgesuchen ausführen“)
+BATCH_LIMIT = 10
 
 #: Welche Arten von Kennungen können Treffer einer Quelle liefern? (Gegenstück zu Source.kinds)
 PRODUCES: dict[str, tuple[str, ...]] = {
@@ -35,6 +40,8 @@ PRODUCES: dict[str, tuple[str, ...]] = {
     "icij_online": (), "interpol_red": (), "fbi_wanted": ("alias",), "gdelt_news": ("url",), "crossref": ("employer",), "dblp": ("employer",),
     "keybase": ("username", "url"), "codeberg": ("username", "url"), "dockerhub": ("username", "employer", "location"),
     "fbi_missing": ("alias", "location"), "gdelt_missing": ("url",), "lokal_offeneregister": ("employer", "location"),
+    "google_news": ("url",), "bing_news": ("url",), "handelsregister": ("location",), "brave_search": ("url",),
+    "lokal_un_sanktionen": ("alias",), "lokal_ofac_sdn": ("alias",), "lokal_eu_sanktionen": ("alias",),
 }
 KIND_LABEL = {"name": "Name", "alias": "Alias", "email": "E-Mail", "phone": "Telefon", "username": "Benutzername", "url": "Webadresse",
               "location": "Ort/Adresse", "employer": "Arbeitgeber/Firma", "domain": "Domain"}
@@ -215,6 +222,37 @@ def run(p, case_id: int, entity_id: int, kind: str, value: str, source_keys: lis
                        pivot={"kind": kind, "value": cand["value"], "depth": cand["depth"], "origin": cand["origin"]})
     _decide(p, case_id, entity_id, cand, "ausgeführt", current_user.get())
     return res
+
+
+def run_all(p, case_id: int, entity_id: int, limit: int | None = None) -> dict[str, Any]:
+    """Alle offenen Folgesuchen auf einmal freigeben – mit den nutzbaren Quellen, nächste Stufe zuerst.
+
+    Eine Sammelfreigabe ist eine bewusste Entscheidung der freigebenden Person (Protokoll); Quellen aus
+    ``MANUAL_ONLY`` bleiben dabei außen vor, ebenso alles jenseits von ``MAX_DEPTH``."""
+    from .service import Invalid
+
+    limit = limit or BATCH_LIMIT
+    items = suggestions(p, case_id, entity_id)["items"]
+    todo = []
+    for cand in items:
+        keys = [s["key"] for s in cand["sources"] if s["usable"] and s["key"] not in MANUAL_ONLY]
+        if keys:
+            todo.append((cand, keys))
+    if not todo:
+        raise Invalid("Keine offene Folgesuche mit automatisch nutzbaren Quellen.")
+    done, total_new, skipped = [], 0, max(0, len(todo) - limit)
+    for cand, keys in todo[:limit]:
+        try:
+            res = run(p, case_id, entity_id, cand["kind"], cand["value"], keys)
+        except Exception as exc:  # noqa: BLE001 - eine fehlgeschlagene Folgesuche hält die übrigen nicht auf
+            done.append({"kind": cand["kind_label"], "value": cand["value"], "ok": False, "message": str(exc)[:200]})
+            continue
+        total_new += res["new_findings"]
+        done.append({"kind": cand["kind_label"], "value": cand["value"], "ok": True, "new_findings": res["new_findings"],
+                     "queries": res["queries"]})
+    p.log(case_id, "Folgesuchen gesammelt freigegeben", f"{sum(1 for d in done if d['ok'])} ausgeführt, {total_new} neue Treffer"
+          + (f", {skipped} weitere offen (Obergrenze {limit} je Freigabe)" if skipped else ""))
+    return {"executed": done, "new_findings": total_new, "remaining": skipped, "limit": limit}
 
 
 def _decide(p, case_id: int, entity_id: int, cand: dict[str, Any], state: str, user: dict[str, Any] | None) -> None:

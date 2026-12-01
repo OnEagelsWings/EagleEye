@@ -936,6 +936,12 @@ def create_app(data_dir: Path | str | None = None, http: Http | None = None, aut
 
         return pivot.run(p, cid, eid, str(payload.get("kind") or ""), str(payload.get("value") or ""), payload.get("sources") or None)
 
+    @app.post("/api/cases/{cid}/entities/{eid}/pivots/run-all")
+    def pivots_run_all(cid: int, eid: int, _: dict = WRITE) -> dict:
+        from . import pivot
+
+        return pivot.run_all(p, cid, eid)
+
     # ---------------------------------------------------------------- Tiefenrecherche
     def _deep_opts(source: dict) -> dict:
         def flag(key: str) -> bool:

@@ -1,7 +1,8 @@
 name: EagleEye Live-Recherche-Probe
 
 # Prüft mit echtem Internet und echtem Tor: TED-Schnittstelle, Darknet-Modul (Ahmia-Suche und
-# Onion-Abruf über Tor) und welche Datenquellen von Fallakte und PersonOSINT wirklich antworten.
+# Onion-Abruf über Tor), Tiefenpakete (Presse, Handelsregister, Sanktionslisten, Benutzernamen-Plattformen)
+# und welche Datenquellen von Fallakte und PersonOSINT wirklich antworten.
 on:
   workflow_dispatch:
   push:
@@ -11,6 +12,8 @@ on:
       - 'src/eagleeye/application/darknet/**'
       - 'tools/username_sites.py'
       - 'PersonOSINT/personosint/usernames.py'
+      - 'PersonOSINT/personosint/connectors3.py'
+      - 'PersonOSINT/personosint/refdata.py'
       - '.github/workflows/live-research-probe.yml'
 
 permissions:
@@ -54,6 +57,10 @@ jobs:
 
       - name: Darknet-Modul live (Ahmia über Tor, Onion-Seite als Beleg)
         run: python tools/live_probe.py darknet
+
+      - name: Tiefenpakete live (Presse, Handelsregister, Sanktionslisten UN/OFAC/EU)
+        if: always()
+        run: python tools/live_probe.py tiefe
 
       - name: Benutzernamen-Plattformen kalibrieren (Maigret-Daten)
         if: always()

@@ -1,6 +1,6 @@
 """Live check with real internet and a real Tor service (GitHub runner): TED, Darknet, sources.
 
-    python tools/live_probe.py ted|darknet
+    python tools/live_probe.py ted|darknet|tiefe
 
 Exit code 1 when the checked function does not work against the real service.
 """
@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+sys.path[:0] = [str(ROOT / "src"), str(ROOT), str(ROOT / "PersonOSINT")]
 
 from eagleeye.application import ted  # noqa: E402
 from eagleeye.application.darknet import service as darknet  # noqa: E402
@@ -85,6 +85,50 @@ def probe_darknet() -> int:
     return 0 if total else 1
 
 
+def probe_tiefe() -> int:
+    """Tiefenpakete A/B: Presse (Google/Bing), Handelsregister, amtliche Sanktionslisten (UN, OFAC, EU)."""
+    import tempfile
+
+    from personosint import connectors3
+    from personosint.db import Database
+    from personosint.refdata import DATASETS, RefData
+    from personosint.sources import Http, SourceError
+
+    ok = True
+    http = Http(timeout=30)
+    src = {s.key: s for s in connectors3.DEEP_SOURCES}
+    for key, kind, value in (("google_news", "name", "Olaf Scholz"), ("bing_news", "name", "Olaf Scholz"),
+                             ("google_news", "employer", "Deutsche Bahn"), ("handelsregister", "employer", "Deutsche Bahn AG")):
+        started = time.monotonic()
+        try:
+            hits = src[key].run(kind, value, http)
+        except SourceError as exc:
+            print(f"✗ {src[key].label} „{value}“: {exc}")
+            ok = False
+            continue
+        print(f"{'✓' if hits else '✗'} {src[key].label} „{value}“: {len(hits)} Treffer in {time.monotonic() - started:.1f} s")
+        for h in hits[:3]:
+            print("    ", h["title"][:90], "|", h["url"][:100], "|", h["snippet"][:120])
+        ok = ok and bool(hits)
+    with tempfile.TemporaryDirectory() as tmp:
+        ref = RefData(Database(Path(tmp) / "r.db"), Path(tmp))
+        from personosint.opsec import DIRECT, build_opener
+
+        for name, probe_name in (("un_sanktionen", "Kim Jong Un"), ("ofac_sdn", "Nicolas Maduro Moros"), ("eu_sanktionen", "Vladimir Putin")):
+            started = time.monotonic()
+            ref.download_async(name, lambda: build_opener(DIRECT))
+            ref.wait(name, timeout=600)
+            row = next(r for r in ref.status() if r["name"] == name)
+            hits = ref.findings(name, "name", probe_name) if row["records"] else []
+            good = row["records"] > 100
+            print(f"{'✓' if good else '✗'} {DATASETS[name]['label']}: {row['status']}, {row['records']} Einträge in "
+                  f"{time.monotonic() - started:.0f} s – {row['message'][:200]}; Abgleich „{probe_name}“: {len(hits)} Treffer")
+            for h in hits[:2]:
+                print("    ", h["title"][:100], "|", h["snippet"][:160])
+            ok = ok and good
+    return 0 if ok else 1
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "ted"
-    sys.exit({"ted": probe_ted, "darknet": probe_darknet}[which]())
+    sys.exit({"ted": probe_ted, "darknet": probe_darknet, "tiefe": probe_tiefe}[which]())

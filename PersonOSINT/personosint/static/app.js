@@ -804,8 +804,8 @@
     try { pv = await api("GET", `/api/cases/${ov.case.id}/entities/${person.id}/pivots`); } catch (_) { box.classList.add("hidden"); return; }
     const canWrite = ov.permissions.includes("write");
     box.classList.remove("hidden");
-    box.innerHTML = `<div class="card-head"><h3>🧭 Folgesuchen (${pv.items.length})</h3></div>
-      <p class="small muted" style="margin:0 0 .4rem">Neue Kennungen aus <b>bestätigten</b> Treffern. Nichts wird automatisch abgefragt – Sie geben jede Folgesuche frei. Höchstens ${pv.max_depth} Stufen vom Ausgangspunkt.</p>
+    box.innerHTML = `<div class="card-head"><h3>🧭 Folgesuchen (${pv.items.length})</h3>${canWrite && pv.items.length > 1 ? '<button class="btn btn-sm btn-primary" id="p-runall" title="Gibt alle offenen Vorschläge mit ihren nutzbaren Quellen frei (höchstens 10 je Klick; das Handelsregister nur einzeln).">🔎 Alle freigeben & suchen</button>' : ""}</div>
+      <p class="small muted" style="margin:0 0 .4rem">Neue Kennungen aus <b>bestätigten</b> Treffern. Nichts wird ohne Freigabe abgefragt – einzeln oder gesammelt („Alle freigeben“). Höchstens ${pv.max_depth} Stufen vom Ausgangspunkt.</p>
       ${pv.items.map((it, i) => `<div class="pivot" data-pi="${i}">
         <div><span class="badge b-blue">${esc(it.kind_label)}</span> <b>${esc(it.value)}</b> <span class="badge b-grey" title="Entfernung vom Ausgangspunkt der Recherche">Stufe ${it.depth}</span></div>
         <div class="small muted">aus: ${esc(it.origin.label)} (${esc(it.origin.source)})</div>
@@ -832,6 +832,17 @@
     });
     const rs = $("#p-restore", box);
     if (rs) rs.onclick = async (e) => { e.preventDefault(); await guard(() => api("POST", `/api/cases/${ov.case.id}/entities/${person.id}/pivots/restore`)); renderPivots(ov, person); };
+    const all = $("#p-runall", box);
+    if (all) all.onclick = async () => {
+      all.disabled = true; all.innerHTML = '<span class="spinner"></span> suche …';
+      try {
+        const r = await api("POST", `/api/cases/${ov.case.id}/entities/${person.id}/pivots/run-all`);
+        state.findingFilter = "neu";
+        const ok = r.executed.filter((x) => x.ok).length;
+        toast(`${ok} Folgesuchen ausgeführt, ${r.new_findings} neue Treffer` + (r.remaining ? ` – ${r.remaining} weitere offen` : ""), "ok");
+      } catch (e) { toast(e.message, "err"); }
+      renderCase();
+    };
   }
 
   async function showChain(caseId, findingId) {

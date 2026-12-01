@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from http.cookiejar import CookieJar
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
@@ -74,6 +75,64 @@ class Http:
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SourceError(f"Quelle nicht erreichbar: {getattr(exc, 'reason', exc)}") from exc
 
+    def session(self) -> "HttpSession":
+        """Sitzung mit Cookies und Formular-POST (Register mit Sitzungsformularen) über denselben Netzausgang."""
+        from .opsec import build_opener
+
+        opener = build_opener(self.profile)
+        opener.add_handler(urllib.request.HTTPCookieProcessor(CookieJar()))
+        return HttpSession(opener, self.timeout, self.user_agent)
+
+
+class HttpSession:
+    """Eine Browsersitzung im Kleinen: Cookies bleiben erhalten, Formulare werden per POST gesendet."""
+
+    def __init__(self, opener: Any, timeout: float, user_agent: str):
+        self._opener, self.timeout, self.user_agent = opener, timeout, user_agent
+
+    def _send(self, req: urllib.request.Request) -> HttpResponse:
+        try:
+            with self._opener.open(req, timeout=self.timeout) as resp:  # noqa: S310 - Allowlist pro Quelle
+                return HttpResponse(resp.status, resp.read(3_000_000), resp.geturl(), headers=[(str(k), str(v)) for k, v in resp.getheaders()])
+        except urllib.error.HTTPError as exc:
+            return HttpResponse(exc.code, exc.read(200_000) if exc.fp else b"", req.full_url)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SourceError(f"Quelle nicht erreichbar: {getattr(exc, 'reason', exc)}") from exc
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
+        sent = {"User-Agent": self.user_agent, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", **(headers or {})}
+        return self._send(urllib.request.Request(url, headers=sent))
+
+    def post(self, url: str, fields: list[tuple[str, str]], headers: dict[str, str] | None = None) -> HttpResponse:
+        sent = {"User-Agent": self.user_agent, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                "Content-Type": "application/x-www-form-urlencoded", **(headers or {})}
+        return self._send(urllib.request.Request(url, data=urlencode(fields).encode("utf-8"), headers=sent, method="POST"))
+
+
+class _RecordingSession:
+    def __init__(self, inner: Any, record: Any, source_key: str, egress: str):
+        self.inner, self.record, self.source_key, self.egress = inner, record, source_key, egress
+
+    def _logged(self, call: Callable[[], HttpResponse], url: str, method: str) -> HttpResponse:
+        status = 0
+        try:
+            resp = call()
+            status = resp.status
+            return resp
+        except SourceError:
+            status = -1
+            raise
+        finally:
+            parts = urlsplit(url)
+            self.record({"source": self.source_key, "host": parts.hostname or "", "path": f"{method} {parts.path}"[:200],
+                         "query": parts.query[:300], "status": status, "egress": self.egress})
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
+        return self._logged(lambda: self.inner.get(url, headers), url, "GET")
+
+    def post(self, url: str, fields: list[tuple[str, str]], headers: dict[str, str] | None = None) -> HttpResponse:
+        return self._logged(lambda: self.inner.post(url, fields, headers), url, "POST")
+
 
 class RecordingHttp:
     """Hüllt einen HTTP-Client ein und meldet jede Außenabfrage an das Außenkontakt-Protokoll."""
@@ -84,6 +143,9 @@ class RecordingHttp:
 
     def for_source(self, key: str) -> "RecordingHttp":
         return RecordingHttp(self.inner, self.record, key, self.egress, self.keys)
+
+    def session(self) -> _RecordingSession:
+        return _RecordingSession(self.inner.session(), self.record, self.source_key, self.egress)
 
     def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
         status = 0
@@ -540,7 +602,13 @@ def research_links(subject: dict[str, Any], identifiers: Iterable[dict[str, Any]
     if parts:
         add("Verzeichnisse & Register", "Das Telefonbuch", "https://www.dastelefonbuch.de/Personen/" + quote(name) + ("/" + quote(locs[0]) if locs else ""))
         add("Verzeichnisse & Register", "North Data (Firmenbeteiligungen)", "https://www.northdata.de/" + quote(name))
-        add("Verzeichnisse & Register", "Handelsregister (Personensuche)", "https://www.handelsregister.de/rp_web/normalesuche.xhtml")
+        add("Verzeichnisse & Register", "Handelsregister (Firmensuche)", "https://www.handelsregister.de/rp_web/erweitertesuche.xhtml",
+            "Das Portal sucht nur nach Firmen; für Funktionen einer Person die Firma suchen und den Auszug (AD) öffnen")
+        add("Verzeichnisse & Register", "Insolvenzbekanntmachungen (amtlich)", "https://neu.insolvenzbekanntmachungen.de/ap/suche.jsf",
+            "Nur geführt: Name + Sitz/Wohnort oder Insolvenzgericht eingeben. Veröffentlichungen werden nach 6 Monaten gelöscht; "
+            "keine automatische Abfrage (Nutzungsbedingungen)")
+        add("Verzeichnisse & Register", "Unternehmensregister / Bundesanzeiger", "https://www.unternehmensregister.de/de/suche",
+            "Jahresabschlüsse und Bekanntmachungen zu Firmen")
         add("Verzeichnisse & Register", "Traueranzeigen / Todesanzeigen", g + quote_plus(q + " (traueranzeige OR todesanzeige OR trauer.de)"))
     if missing:
         add("Vermisstenfälle", "BKA-Fahndung (Vermisste)", "https://www.bka.de/DE/IhreSicherheit/Fahndungen/Personen/personen_node.html")

@@ -6,6 +6,7 @@ Unterstützte Bestände:
   * ICIJ Offshore Leaks – Gesamtdatei „full-oldb.*.zip“ (Panama/Paradise/Pandora Papers u. a.)
   * Eigene Referenzliste – beliebige CSV mit Spalte „name“ (z. B. eigene Beobachtungslisten)
   * OffeneRegister – Gesamtabzug des deutschen Handelsregisters (Firmen und eingetragene Organe, Stand Ende 2018)
+  * Amtliche Sanktionslisten – UN-Sicherheitsrat, US-Finanzministerium (OFAC SDN), EU-Finanzsanktionen (XML)
 """
 from __future__ import annotations
 
@@ -17,8 +18,11 @@ import json
 import os
 import tempfile
 import threading
+import re
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
@@ -48,6 +52,28 @@ DATASETS: dict[str, dict[str, Any]] = {
         "description": "Rund 5 Mio. deutsche Firmen mit eingetragenen Geschäftsführern, Vorständen, Prokuristen (Stand Ende 2018 – "
                        "für aktuelle Angaben das Handelsregister selbst prüfen).",
         "file_hint": "de_companies_ocdata.jsonl.bz2 (ca. 250 MB)"},
+    "un_sanktionen": {
+        "label": "UN-Sanktionsliste (Sicherheitsrat)", "format": "un_xml", "reliability": "A", "kinds": ("name", "employer"),
+        "url": "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
+        "license": "Amtliche Veröffentlichung der Vereinten Nationen; frei abrufbar",
+        "description": "Konsolidierte Sanktionsliste des UN-Sicherheitsrats: Personen und Organisationen mit Aliasnamen, Geburtsdaten, "
+                       "Staatsangehörigkeit und Listungsgrund (ca. 1.000 Einträge).",
+        "file_hint": "consolidated.xml"},
+    "ofac_sdn": {
+        "label": "US-Sanktionsliste OFAC (SDN)", "format": "ofac_xml", "reliability": "A", "kinds": ("name", "employer"),
+        "url": "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.XML",
+        "license": "Amtliche Veröffentlichung des US-Finanzministeriums; gemeinfrei",
+        "description": "Specially Designated Nationals des US-Finanzministeriums: Personen, Firmen, Schiffe mit Programmen, Aliasnamen "
+                       "und Geburtsdaten (ca. 18.000 Einträge).",
+        "file_hint": "SDN.XML"},
+    "eu_sanktionen": {
+        "label": "EU-Finanzsanktionsliste", "format": "eu_xml", "reliability": "A", "kinds": ("name", "employer"),
+        "url": "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw",
+        "license": "Amtliche Veröffentlichung der Europäischen Kommission (Financial Sanctions Files); frei abrufbar",
+        "description": "Konsolidierte Liste der Finanzsanktionen der EU (gilt in Deutschland unmittelbar): Personen und Organisationen "
+                       "mit Rechtsgrundlage, Aliasnamen, Geburtsdaten (ca. 5.000 Einträge). Lädt der Download nicht, die Datei "
+                       "„xmlFullSanctionsList_1_1“ nach kostenloser EU-Anmeldung herunterladen und hier hochladen.",
+        "file_hint": "xmlFullSanctionsList_1_1.xml"},
     "eigene_liste": {
         "label": "Eigene Referenzliste", "format": "custom_csv", "reliability": "C", "kinds": ("name",), "url": "",
         "license": "intern", "description": "Eigene CSV-Listen (Spalten: name; optional aliases, birth_date, country, category, note).",
@@ -55,6 +81,7 @@ DATASETS: dict[str, dict[str, Any]] = {
 }
 
 BATCH = 5000
+SANCTION_LISTS = {"un_sanktionen", "ofac_sdn", "eu_sanktionen"}
 
 
 class RefDataError(Exception):
@@ -70,8 +97,121 @@ def _strict_similarity(a: str, b: str) -> float:
     return name_similarity(a, b) * coverage ** 0.3
 
 
+def _clean_text(text: str, limit: int = 500) -> str:
+    return " ".join(str(text or "").split())[:limit]
+
+
 def _terms(name: str) -> list[str]:
     return sorted({t for t in name_tokens(name) if len(t) >= 2})[:12]
+
+
+# --------------------------------------------------------------------------- Amtliche Sanktionslisten (XML, gestreamt)
+
+
+def _xml_events(path: Path, tags: set[str]) -> Iterator[ET.Element]:
+    """Liefert die Elemente ``tags`` (ohne Namensraum) nacheinander; Dateien mit DOCTYPE/ENTITY werden abgelehnt."""
+    with open(path, "rb") as fh:
+        head = fh.read(8192).lower()
+    if b"<!doctype" in head or b"<!entity" in head:
+        raise RefDataError("XML-Datei mit Dokumenttyp-Deklaration abgelehnt (Schutz vor manipulierten Dateien).")
+    try:
+        for _, elem in ET.iterparse(path, events=("end",)):
+            if elem.tag.rsplit("}", 1)[-1] in tags:
+                yield elem
+                elem.clear()
+    except ET.ParseError as exc:
+        raise RefDataError(f"XML-Datei nicht lesbar: {exc}") from exc
+
+
+def _local(elem: ET.Element, tag: str) -> list[ET.Element]:
+    return [e for e in elem.iter() if e.tag.rsplit("}", 1)[-1] == tag]
+
+
+def _text(elem: ET.Element, tag: str) -> str:
+    found = _local(elem, tag)
+    return " ".join((found[0].text or "").split()) if found else ""
+
+
+def _iso_date(text: str) -> str:
+    text = " ".join((text or "").split())
+    for fmt in ("%Y-%m-%d", "%d %b %Y", "%d %B %Y", "%b %Y"):
+        try:
+            return datetime.strptime(text[:20], fmt).date().isoformat()[: 7 if fmt == "%b %Y" else 10]
+        except ValueError:
+            continue
+    year = re.search(r"\b(1[89]\d\d|20\d\d)\b", text)
+    return year.group(1) if year else ""
+
+
+def _read_un(path: Path) -> Iterator[dict[str, Any]]:
+    seen = False
+    for elem in _xml_events(path, {"INDIVIDUAL", "ENTITY"}):
+        seen = True
+        person = elem.tag.rsplit("}", 1)[-1] == "INDIVIDUAL"
+        name = " ".join(p for p in (_text(elem, t) for t in ("FIRST_NAME", "SECOND_NAME", "THIRD_NAME", "FOURTH_NAME")) if p)
+        aliases = [" ".join((a.text or "").split()) for a in _local(elem, "ALIAS_NAME") if (a.text or "").strip()]
+        births = [_iso_date(d.text or "") for d in _local(elem, "DATE") + _local(elem, "YEAR") if (d.text or "").strip()]
+        nationality = [" ".join((v.text or "").split()) for n in _local(elem, "NATIONALITY") for v in _local(n, "VALUE") if (v.text or "").strip()]
+        yield {"ext_id": _text(elem, "DATAID") or _text(elem, "REFERENCE_NUMBER"), "kind": "Person" if person else "Organisation", "name": name,
+               "birth_date": next((b for b in births if b), ""), "countries": "; ".join(nationality[:5]),
+               "data": {"aliases": aliases[:10], "programme": _text(elem, "UN_LIST_TYPE"), "reference": _text(elem, "REFERENCE_NUMBER"),
+                        "listed_on": _text(elem, "LISTED_ON")[:10], "note": _text(elem, "COMMENTS1")[:500], "sanctioned": True,
+                        "list": "UN-Sicherheitsrat"}}
+    if not seen:
+        raise RefDataError("Keine UN-Sanktionsliste (Elemente INDIVIDUAL/ENTITY erwartet – consolidated.xml).")
+
+
+def _read_ofac(path: Path) -> Iterator[dict[str, Any]]:
+    seen = False
+    for elem in _xml_events(path, {"sdnEntry"}):
+        seen = True
+        # nur die direkten Felder des Eintrags – Aliasnamen haben eigene firstName/lastName
+        direct = {c.tag.rsplit("}", 1)[-1]: " ".join((c.text or "").split()) for c in elem}
+        kind = direct.get("sdnType") or "Entity"
+        first, last = direct.get("firstName", ""), direct.get("lastName", "")
+        aliases = []
+        for aka in _local(elem, "aka"):
+            parts = {c.tag.rsplit("}", 1)[-1]: " ".join((c.text or "").split()) for c in aka}
+            alias = " ".join(p for p in (parts.get("firstName", ""), parts.get("lastName", "")) if p)
+            if alias:
+                aliases.append(alias)
+        births = [_iso_date(d.text or "") for d in _local(elem, "dateOfBirth")]
+        countries = sorted({" ".join((c.text or "").split()) for tag in ("nationality", "citizenship") for n in _local(elem, tag)
+                            for c in _local(n, "country") if (c.text or "").strip()})
+        programmes = [" ".join((p.text or "").split()) for p in _local(elem, "program") if (p.text or "").strip()]
+        yield {"ext_id": direct.get("uid", ""), "kind": {"Individual": "Person"}.get(kind, "Organisation" if kind == "Entity" else kind),
+               "name": " ".join(p for p in (first, last) if p), "birth_date": next((b for b in births if b), ""), "countries": "; ".join(countries[:5]),
+               "data": {"aliases": aliases[:10], "programme": ", ".join(programmes[:6]), "note": direct.get("remarks", "")[:500],
+                        "sanctioned": True, "list": "OFAC SDN (USA)"}}
+    if not seen:
+        raise RefDataError("Keine OFAC-SDN-Liste (Elemente sdnEntry erwartet – SDN.XML).")
+
+
+def _read_eu(path: Path) -> Iterator[dict[str, Any]]:
+    seen = False
+    for elem in _xml_events(path, {"sanctionEntity"}):
+        seen = True
+        names = [a.get("wholeName") or " ".join(p for p in (a.get("firstName"), a.get("middleName"), a.get("lastName")) if p)
+                 for a in _local(elem, "nameAlias")]
+        names = [" ".join(n.split()) for n in names if n and n.strip()]
+        if not names:
+            continue
+        subject = next(iter(_local(elem, "subjectType")), None)
+        code = (subject.get("code") if subject is not None else "") or ""
+        births = [b.get("birthdate") or b.get("year") or "" for b in _local(elem, "birthdate")]
+        countries = sorted({c.get("countryDescription") or c.get("countryIso2Code") or "" for c in _local(elem, "citizenship")} - {""})
+        regulation = next(iter(_local(elem, "regulation")), None)
+        yield {"ext_id": elem.get("logicalId") or elem.get("euReferenceNumber") or "", "kind": "Person" if code == "person" else "Organisation",
+               "name": names[0], "birth_date": next((_iso_date(b) for b in births if b), ""), "countries": "; ".join(countries[:5]),
+               "data": {"aliases": names[1:11], "programme": (regulation.get("programme") if regulation is not None else "") or "",
+                        "reference": elem.get("euReferenceNumber") or "", "listed_on": (regulation.get("publicationDate") if regulation is not None else "") or "",
+                        "note": _text(elem, "remark")[:500], "sanctioned": True, "list": "EU-Finanzsanktionen",
+                        "rechtsakt": (regulation.get("numberTitle") if regulation is not None else "") or ""}}
+    if not seen:
+        raise RefDataError("Keine EU-Finanzsanktionsliste (Elemente sanctionEntity erwartet – xmlFullSanctionsList_1_1).")
+
+
+SANCTION_READERS: dict[str, Callable[[Path], Iterator[dict[str, Any]]]] = {"un_xml": _read_un, "ofac_xml": _read_ofac, "eu_xml": _read_eu}
 
 
 class RefData:
@@ -129,6 +269,8 @@ class RefData:
                 records, links = self._import_icij(name, path)
             elif fmt == "offeneregister_jsonl":
                 records, links = self._import_offeneregister(name, path)
+            elif fmt in SANCTION_READERS:
+                records, links = self._import_records(name, SANCTION_READERS[fmt](path)), 0
             else:
                 records, links = self._import_records(name, self._read_custom(path)), 0
             if not records:
@@ -426,6 +568,33 @@ class RefData:
                         "data": {"organisation": d.get("company"), "ort": d.get("city"), "lokal": True}})
         return out
 
+    def _sanction_findings(self, name: str, kind: str, value: str) -> list[dict[str, Any]]:
+        meta = DATASETS[name]
+        kinds = ("Organisation",) if kind == "employer" else None
+        out = []
+        for r in self.search(name, value, kinds):
+            d = r["data"] or {}
+            claims = [claim("sanktioniert", f"{d.get('list') or meta['label']}: {d.get('programme') or 'Programm unbekannt'}"),
+                      claim("gelistet_in", meta["label"])]
+            if r["birth_date"]:
+                claims.append(claim("geburtsdatum", r["birth_date"]))
+            for c in [c.strip() for c in (r["countries"] or "").split(";") if c.strip()][:3]:
+                claims.append(claim("staatsangehoerigkeit", c))
+            for a in list(d.get("aliases") or [])[:5]:
+                claims.append(claim("alias", a))
+            links = {"un_sanktionen": "https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list",
+                     "ofac_sdn": "https://sanctionssearch.ofac.treas.gov/",
+                     "eu_sanktionen": "https://data.europa.eu/data/datasets/consolidated-list-of-persons-groups-and-entities-subject-to-eu-financial-sanctions"}
+            out.append({"title": f"SANKTIONSLISTE ({d.get('list') or meta['label']}): {r['name']}",
+                        "url": f"{links[name]}#{r['ext_id']}",
+                        "snippet": _clean_text(f"{r['kind']} · Programm {d.get('programme') or '–'} · gelistet {d.get('listed_on') or '?'} · "
+                                               f"geboren {r['birth_date'] or '?'} · {r['countries'] or ''} · {d.get('note') or ''}"
+                                               " – Namensgleichheit ist kein Treffer: Geburtsdatum und weitere Merkmale abgleichen."),
+                        "category": "Risiko", "names": [r["name"]] + list(d.get("aliases") or [])[:5], "locations": [],
+                        "claims": [c for c in claims if c["object"]],
+                        "data": {"liste": d.get("list") or meta["label"], "referenz": d.get("reference") or r["ext_id"], "lokal": True}})
+        return out
+
     # ------------------------------------------------------------------ Treffer im einheitlichen Format
     def findings(self, name: str, kind: str, value: str) -> list[dict[str, Any]]:
         from .connectors import opensanctions_finding
@@ -469,6 +638,8 @@ class RefData:
             return out
         if name == "offeneregister":
             return self._offeneregister_findings(kind, value)
+        if name in SANCTION_LISTS:
+            return self._sanction_findings(name, kind, value)
         out = []
         for r in self.search(name, value):
             d = r["data"] or {}

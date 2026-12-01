@@ -285,6 +285,10 @@ def profile_of(p, case_id: int, entity_id: int) -> dict[str, Any]:
             "employers": by("employer"), "urls": by("url"), "birth_year": birth.group(0) if birth else ""}
 
 
+#: Quellen mit sehr vielen Abrufen je Abfrage: nur für bekannte, nicht für erratene Benutzernamen
+HEAVY_SOURCES = {"username_sweep"}
+
+
 def plan(p, case_id: int, entity_id: int, opts: dict[str, Any] | None = None) -> dict[str, Any]:
     """Welche Abfragen eine Tiefenrecherche jetzt stellen würde – ohne etwas abzufragen."""
     from . import opsec as ops
@@ -315,6 +319,8 @@ def plan(p, case_id: int, entity_id: int, opts: dict[str, Any] | None = None) ->
         for s in sources:
             if kind not in s.kinds:
                 continue
+            if s.key in HEAVY_SOURCES and why.startswith("erraten"):
+                continue
             expo = "lokal" if s.local else SOURCE_EXPOSURE.get(s.key, "plattform")
             if EXPOSURE[expo]["rank"] > lv.max_exposure:
                 skipped["opsec"] += 1
@@ -329,15 +335,20 @@ def plan(p, case_id: int, entity_id: int, opts: dict[str, Any] | None = None) ->
     budget = max(10, min(int(opts.get("budget") or 200), MAX_BUDGET))
     ds = dorks(prof, missing)
     web = p.websearch_config()
-    web_ok, web_reason = bool(web.get("url")), ""
+    web_ok, web_reason, web_source = bool(web.get("url")), "", "websuche"
     if web_ok and lv.require_egress and not web.get("anonymized"):
         web_ok, web_reason = False, (f"OPSEC-Stufe {lv.key} verlangt einen Anonymisierungs-Ausgang – die eigene Websuche ist nicht als "
                                      "anonymisiert eingetragen. Dorks deshalb nur als Liste.")
     if not web.get("url"):
-        web_reason = "Keine eigene Websuche (SearXNG) eingetragen – Dorks als Liste mit Ein-Klick-Links (Verwaltung → Tiefenrecherche)."
+        if keys.get("brave_search") and EXPOSURE[SOURCE_EXPOSURE.get("brave_search", "passiv")]["rank"] <= lv.max_exposure:
+            # Brave läuft über den Netzausgang des Falls (wie jede Quelle) – deshalb ohne eigene Anonymisierungsangabe
+            web_ok, web_source = True, "brave_search"
+        else:
+            web_reason = ("Keine Websuche eingerichtet (eigene SearXNG-Instanz unter Verwaltung → Tiefenrecherche oder Brave-Schlüssel "
+                          "unter Quellen & Daten) – Dorks als Liste mit Ein-Klick-Links.")
     return {"profile": prof, "missing": missing, "variants": variants, "guessed_usernames": guessed, "queries": queries[:budget],
             "over_budget": max(0, len(queries) - budget), "budget": budget, "skipped": skipped, "dorks": ds,
-            "websearch": {"available": web_ok, "reason": web_reason}, "depth": max(1, min(int(opts.get("depth") or 2), MAX_DEPTH)),
+            "websearch": {"available": web_ok, "reason": web_reason, "source": web_source}, "depth": max(1, min(int(opts.get("depth") or 2), MAX_DEPTH)),
             "opsec_level": lv.key}
 
 
@@ -392,7 +403,7 @@ def _run(p, job_id: str, pl: dict[str, Any], opts: dict[str, Any], user: dict[st
     budget, used, new_total = pl["budget"], 0, 0
     queries = [(q["source"], q["kind"], q["value"]) for q in pl["queries"]]
     if opts.get("run_dorks") and pl["websearch"]["available"]:
-        queries += [("websuche", "dork", d["query"]) for d in pl["dorks"]]
+        queries += [(pl["websearch"].get("source") or "websuche", "dork", d["query"]) for d in pl["dorks"]]
     try:
         for depth in range(1, pl["depth"] + 1):
             if not queries:
@@ -424,9 +435,9 @@ def _run(p, job_id: str, pl: dict[str, Any], opts: dict[str, Any], user: dict[st
             # starke neue Spuren automatisch weiterverfolgen
             done = pv._searched(p, case_id, entity_id)  # noqa: SLF001
             follow, nxt = [], []
-            sources = [s for s in p.all_sources() if s.key != "websuche"]
+            sources = [s for s in p.all_sources() if s.key != "websuche" and s.key not in pv.MANUAL_ONLY]
             for cand in pv.harvest(p, case_id, entity_id, min_score=int(opts.get("follow_min_score") or FOLLOW_MIN_SCORE)):
-                if cand["kind"] not in {"username", "email", "domain", "url", "alias"}:
+                if cand["kind"] not in {"username", "email", "domain", "url", "alias", "employer"}:
                     continue
                 sk = pv._search_kind(cand["kind"])  # noqa: SLF001
                 norm = normalize(sk, cand["value"])

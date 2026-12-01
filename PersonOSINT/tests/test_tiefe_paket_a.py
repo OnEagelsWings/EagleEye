@@ -206,3 +206,23 @@ def test_common_name_alone_is_a_weak_hint():
                                                 {"names": ["Thomas Müller"], "title": "Thomas Müller", "snippet": "lebt in Köln", "match_kind": "name"})
     assert not any("Häufiger Name" in r for r in place_reasons), "a second matching detail lifts the penalty"
     assert with_place > common
+
+
+def test_all_open_follow_ups_run_in_one_approval_without_manual_only_sources(tmp_path, monkeypatch):
+    from personosint import pivot
+    from test_v15_zusammenfuehrung import _case, _confirmed_github
+
+    app, admin, anna, cid, sid = _case(tmp_path)
+    _confirmed_github(anna, cid, sid)
+    before = anna.get(f"/api/cases/{cid}/entities/{sid}/pivots").json()["items"]
+    employer = next(i for i in before if i["kind"] == "employer")
+    assert "handelsregister" in {s["key"] for s in employer["sources"]}, "Handelsregister is offered for a company ..."
+    monkeypatch.setattr(pivot, "BATCH_LIMIT", 3)
+    r = anna.post(f"/api/cases/{cid}/entities/{sid}/pivots/run-all")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["executed"]) == 3 and body["remaining"] == len(before) - 3 and body["limit"] == 3
+    queried = {q["source"] for s in anna.get(f"/api/cases/{cid}/searches").json() for q in s["queries"]}
+    assert "handelsregister" not in queried, "... but never in a batch approval (60 calls per hour rule)"
+    assert any(a["action"] == "Folgesuchen gesammelt freigegeben" for a in anna.get(f"/api/cases/{cid}/audit").json())
+    assert len(anna.get(f"/api/cases/{cid}/entities/{sid}/pivots").json()["items"]) < len(before)

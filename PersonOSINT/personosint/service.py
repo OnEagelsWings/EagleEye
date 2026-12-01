@@ -23,6 +23,7 @@ from .opsec import DIRECT, EXPOSURE, LEVELS, SOURCE_EXPOSURE, EgressProfile, Ops
 from . import analysis
 from .connectors import ONLINE_SOURCES
 from .connectors2 import MORE_SOURCES
+from .connectors3 import DEEP_SOURCES
 from .facts import GRAPH_TYPES, PREDICATES, norm_key, predicate_label
 from .refdata import DATASETS, RefData
 from .sources import SOURCES, Http, RecordingHttp, Source, SourceError, geocode, research_links
@@ -282,7 +283,7 @@ class Platform:
         from .deepsearch import websearch_source
 
         web = websearch_source(self.websearch_config())
-        return apply_manifest(list(SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES) + local + ([web] if web else []))
+        return apply_manifest(list(SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES) + list(DEEP_SOURCES) + local + ([web] if web else []))
 
     # ------------------------------------------------------------------ Tarnung: neue Tor-Identität je Suche
     def tor_control_config(self, reveal: bool = False) -> dict[str, Any]:
