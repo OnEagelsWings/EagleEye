@@ -51,7 +51,7 @@ CSS = EXTRA_CSS + (
     '.ws-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:1rem;align-items:start;margin-top:1rem}'
     '@media (max-width:1100px){.ws-grid{grid-template-columns:1fr}}'
     '.ws-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.8rem}'
-    '.ws-card{margin:0;display:flex;flex-direction:column;gap:.45rem}.ws-card h3{margin:0;font-size:1.02rem;line-height:1.3}'
+    '.ws-card{margin:0;display:flex;flex-direction:column;gap:.45rem}.ws-card[hidden],tr[hidden]{display:none}.ws-card h3{margin:0;font-size:1.02rem;line-height:1.3}'
     '.ws-card .az{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:#9af3de}'
     '.ws-meta{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font-size:.88rem;color:#b9c7d6}'
     '.ws-bar{height:6px;border-radius:3px;background:#24405f;overflow:hidden}.ws-bar span{display:block;height:100%;background:#9af3de}'

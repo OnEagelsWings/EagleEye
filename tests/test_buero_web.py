@@ -283,3 +283,4 @@ def test_start_page_is_a_workplace_with_cards_tools_and_search(workspace):
     assert 'src="/buero/arbeitsplatz.js"' in page and "<script>" not in page, "no inline script (content security policy)"
     js = client.get("/buero/arbeitsplatz.js")
     assert js.status_code == 200 and "ws-case" in js.text and js.headers["content-type"].startswith("text/javascript")
+    assert ".ws-card[hidden]" in page, "the search can hide cards although they are flex boxes"
