@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import os
 import runpy
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -147,8 +148,37 @@ def _analyse(app: Path, extra: list[str]) -> int:
     return run_script(tool / "bridge.py", extra)
 
 
+#: Übliche Orte von Git für Windows (Umgebungsvariable, Pfad darunter), falls es nicht im Suchpfad steht
+GIT_LOCATIONS = (("ProgramFiles", ("Git", "cmd", "git.exe")), ("ProgramW6432", ("Git", "cmd", "git.exe")),
+                 ("LOCALAPPDATA", ("Programs", "Git", "cmd", "git.exe")))
+GIT_MISSING = (
+    "Die Forschungs-Brücke braucht Git (Versionsverwaltung), das auf diesem Rechner nicht gefunden wurde.\n"
+    "Bitte Git für Windows installieren – z. B. in der Eingabeaufforderung: winget install --id Git.Git -e\n"
+    "oder von https://git-scm.com/download/win – und die Forschungs-Brücke danach erneut starten.\n"
+    "Es wurde nichts eingerichtet und nichts übertragen."
+)
+
+
+def find_git() -> str | None:
+    """Git im Suchpfad oder an den üblichen Orten von Git für Windows; der Ordner wird dann dem Suchpfad vorangestellt."""
+    found = shutil.which("git")
+    if found:
+        return found
+    for var, parts in GIT_LOCATIONS:
+        if not os.environ.get(var):
+            continue
+        candidate = Path(os.environ[var]).joinpath(*parts)
+        if candidate.is_file():
+            os.environ["PATH"] = os.pathsep.join([str(candidate.parent), os.environ.get("PATH", "")])
+            return str(candidate)
+    return None
+
+
 def _forschung(app: Path) -> int:
     tool = app / "tools" / "research_exchange"
+    if not find_git():
+        print(GIT_MISSING, flush=True)
+        return 3
     init = subprocess.run([sys.executable, "-I", "-X", "utf8", "-m", "eagleeye.bootstrap.windows_start", "skript",
                            str(tool / "install_local.py"), "--init"], check=False)
     if init.returncode:

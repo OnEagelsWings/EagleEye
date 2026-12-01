@@ -76,7 +76,10 @@ def create_watch(p, case_id: int, payload: dict[str, Any]) -> dict[str, Any]:
     mode = str(payload.get("mode") or "suche")
     if mode not in MODES:
         raise Invalid("Unbekannte Art der Überwachung.")
-    sources = [s for s in (payload.get("sources") or []) if s in p.source_map()]
+    from .pivot import MANUAL_ONLY
+
+    # Überwachung läuft regelmäßig und unbeaufsichtigt – Quellen, die nur einzeln laufen dürfen, nie dabei
+    sources = [s for s in (payload.get("sources") or []) if s in p.source_map() and s not in MANUAL_ONLY]
     if mode == "vermisst":
         sources = list(dict.fromkeys(sources + [k for k in MISSING_SOURCES if k in p.source_map()]))
     if not sources:

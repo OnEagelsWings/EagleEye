@@ -301,7 +301,9 @@ def plan(p, case_id: int, entity_id: int, opts: dict[str, Any] | None = None) ->
     prof = profile_of(p, case_id, entity_id)
     lv = ops.level(case["opsec_level"])
     keys = p.api_keys()
-    sources = [s for s in p.all_sources() if s.key != "websuche"]
+    from .pivot import MANUAL_ONLY
+
+    sources = [s for s in p.all_sources() if s.key != "websuche" and s.key not in MANUAL_ONLY]
     done = _searched(p, case_id, entity_id)
     variants = name_variants(prof["names"], limit=int(opts.get("max_name_variants") or 8))
     guessed = username_candidates(prof["names"], prof["birth_year"]) if opts.get("guess_usernames") else []

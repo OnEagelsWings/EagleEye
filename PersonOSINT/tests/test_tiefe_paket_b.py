@@ -229,3 +229,23 @@ def test_sanction_import_rejects_wrong_or_hostile_files(tmp_path):
     wrong.write_text(OFAC_XML, encoding="utf-8")
     with pytest.raises(RefDataError, match="Keine UN-Sanktionsliste"):
         p.refdata.import_file("un_sanktionen", wrong)
+
+
+def test_handelsregister_runs_only_when_explicitly_selected(tmp_path):
+    from personosint import deepsearch
+    from test_v15_zusammenfuehrung import _case
+
+    app, admin, anna, cid, sid = _case(tmp_path)
+    p = app.state.platform
+    anna.post(f"/api/cases/{cid}/entities/{sid}/identifiers", json={"kind": "employer", "value": "Beispiel GmbH"})
+    default_plan = p.plan_search(cid, sid)
+    assert default_plan and not any(k == "handelsregister" for k, _, _ in default_plan), "not in a search without explicit selection"
+    assert any(k == "handelsregister" for k, _, _ in p.plan_search(cid, sid, ["handelsregister"])), "explicit selection still works"
+    deep = deepsearch.plan(p, cid, sid, {})
+    assert deep["queries"] and not any(q["source"] == "handelsregister" for q in deep["queries"]), "not in the deep search"
+    meta = {s["key"]: s for s in anna.get("/api/meta").json()["sources"]}
+    assert meta["handelsregister"]["manual_only"] is True and meta["google_news"]["manual_only"] is False, "UI leaves it unticked"
+    watch = anna.post(f"/api/cases/{cid}/watches", json={"entity_id": sid, "sources": ["handelsregister", "google_news"], "interval_hours": 24})
+    assert watch.status_code == 201, watch.text
+    stored = p.db.one("SELECT sources FROM watches WHERE case_id = ?", (cid,))["sources"]
+    assert stored == ["google_news"], "never in unattended monitoring"

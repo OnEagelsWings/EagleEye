@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
 import sys
 from pathlib import Path
@@ -214,3 +215,19 @@ def test_output_that_cannot_show_a_character_does_not_crash_the_launcher(tmp_pat
     print("Fallakte über die Vault-Leiste („📁 Fallakte“)")
     stream.flush()
     assert b"Fallakte" in raw.getvalue()
+
+
+def test_research_bridge_needs_git_and_says_so_instead_of_crashing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(windows_start.shutil, "which", lambda name: None)
+    for var in ("ProgramFiles", "ProgramW6432", "LOCALAPPDATA"):
+        monkeypatch.setenv(var, str(tmp_path / var))
+    started = []
+    monkeypatch.setattr(windows_start.subprocess, "run", lambda *a, **k: started.append(a))
+    assert windows_start._forschung(tmp_path / "app") == 3
+    assert "braucht Git" in capsys.readouterr().out and not started, "nothing is set up without Git"
+    git = tmp_path / "ProgramFiles" / "Git" / "cmd" / "git.exe"
+    git.parent.mkdir(parents=True)
+    git.write_bytes(b"")
+    monkeypatch.setenv("PATH", "C:\\Windows")
+    assert windows_start.find_git() == str(git)
+    assert os.environ["PATH"].split(os.pathsep)[0] == str(git.parent), "Git for Windows outside PATH is used"

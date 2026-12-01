@@ -704,8 +704,8 @@
               const lvBlocked = state.meta.exposure[expo].rank > lvl.max_exposure;
               const hasKind = s.kinds.some((k) => kinds.has(k));
               const ok = hasKind && !lvBlocked && !s.unavailable;
-              const why = lvBlocked ? `durch OPSEC-Stufe ${lvl.key} gesperrt` : s.unavailable ? s.unavailable : !hasKind ? "benötigt: " + s.kind_labels.join(" oder ") : s.description;
-              return `<label class="check ${ok ? "" : "src-disabled"}" title="${esc(s.description + " · Lizenz: " + s.license)}"><input type="checkbox" name="src" value="${s.key}" ${ok ? "checked" : "disabled"}>
+              const why = lvBlocked ? `durch OPSEC-Stufe ${lvl.key} gesperrt` : s.unavailable ? s.unavailable : !hasKind ? "benötigt: " + s.kind_labels.join(" oder ") : s.manual_only ? "nur einzeln: bei Bedarf selbst anhaken – " + s.description : s.description;
+              return `<label class="check ${ok ? "" : "src-disabled"}" title="${esc(s.description + " · Lizenz: " + s.license)}"><input type="checkbox" name="src" value="${s.key}" ${s.manual_only ? "data-manual" : ""} ${ok ? (s.manual_only ? "" : "checked") : "disabled"}>
                 <span>${esc(s.label)} ${expoBadge(expo)} ${relBadge(s.reliability)}${s.requires_key && !s.key_set && s.key_optional ? ' <span class="badge b-amber" title="ohne Schlüssel stark begrenzt">eingeschränkt</span>' : ""}<br><span class="small muted">${esc(why)}</span></span></label>`; }).join("")}</div>`).join("")}
             <button class="btn btn-primary btn-lg" id="s-run" style="width:100%;justify-content:center;margin-top:.8rem" ${person ? "" : "disabled"}>🔎 Suche starten</button>
           </div>
@@ -730,13 +730,13 @@
       </div>`;
     const sp = $("#s-person");
     if (sp) sp.onchange = () => { state.searchEntity = Number(sp.value); renderCase(); };
-    $("#s-all").onclick = () => $$("input[name=src]:not(:disabled)", el).forEach((c) => (c.checked = true));
+    $("#s-all").onclick = () => $$("input[name=src]:not(:disabled):not([data-manual])", el).forEach((c) => (c.checked = true));
     $("#s-none").onclick = () => $$("input[name=src]", el).forEach((c) => (c.checked = false));
     $("#s-run").onclick = async (ev) => {
       const sources = $$("input[name=src]:checked", el).map((c) => c.value);
       if (!sources.length) return toast("Bitte mindestens eine Quelle wählen.", "err");
       const b = ev.currentTarget;
-      b.disabled = true; b.innerHTML = '<span class="spinner"></span> Suche läuft … (bis zu 30 s)';
+      b.disabled = true; b.innerHTML = '<span class="spinner"></span> Suche läuft … (mit der Benutzernamen-Suche bis zu 2 Minuten)';
       try {
         state.lastSearch = await api("POST", `/api/cases/${ov.case.id}/search`, { entity_id: state.searchEntity, sources });
         toast(`${state.lastSearch.new_findings} neue Treffer`, "ok");
