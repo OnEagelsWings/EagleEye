@@ -160,7 +160,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Importprüfung fehlgeschlagen" }
           $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\EagleEye"
           $shell = New-Object -ComObject WScript.Shell
-          $expected = @{ 'EagleEye Fallakte' = 'fallakte'; 'EagleEye Vault (empfohlen)' = 'vault'; 'PersonOSINT' = 'personosint'; 'PersonOSINT als Server' = 'personosint-server'; 'Quellen prüfen' = 'quellen'; 'Analyse-Arbeitsplatz' = 'analyse'; 'Forschungs-Brücke' = 'forschung'; 'Werkzeuge\Arbeitsordner wählen' = 'datenordner'; 'Werkzeuge\Startdiagnose' = 'diagnose' }
+          $expected = @{ 'EagleEye Fallakte' = 'fallakte'; 'EagleEye Vault (empfohlen)' = 'vault'; 'PersonOSINT' = 'personosint'; 'PersonOSINT als Server' = 'personosint-server'; 'Quellen prüfen' = 'quellen'; 'Analyse-Arbeitsplatz' = 'analyse'; 'Forschungs-Brücke' = 'forschung'; 'Werkzeuge\Arbeitsordner wählen' = 'datenordner'; 'Werkzeuge\Startdiagnose' = 'diagnose'; 'Werkzeuge\Sicherung wiederherstellen' = 'wiederherstellen' }
           foreach ($name in $expected.Keys) {
             $lnk = $shell.CreateShortcut("$menu\$name.lnk")
             if ($lnk.TargetPath -ne $py -or $lnk.Arguments -ne "-I -X utf8 -m eagleeye.bootstrap.windows_start $($expected[$name])") { throw "Startmenü-Eintrag falsch: $name -> $($lnk.TargetPath) $($lnk.Arguments)" }

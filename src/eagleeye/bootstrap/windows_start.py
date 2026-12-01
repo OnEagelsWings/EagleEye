@@ -26,6 +26,7 @@ ENTRIES = {
     "quellen": "EagleEye – Quellen prüfen",
     "analyse": "EagleEye Analyse-Arbeitsplatz",
     "forschung": "EagleEye Forschungs-Brücke",
+    "wiederherstellen": "EagleEye – Verschlüsselte Sicherung wiederherstellen",
 }
 
 
@@ -109,6 +110,14 @@ def _fallakte(app: Path, extra: list[str]) -> int:
     from eagleeye.bootstrap import desktop476
 
     return _call(desktop476.main, ["--install-root", str(app), *extra])
+
+
+def _wiederherstellen(app: Path, extra: list[str]) -> int:
+    """Eine Sicherung (.eebak mit Passwort oder alte ZIP) in einen NEUEN Arbeitsordner zurückspielen."""
+    from eagleeye.bootstrap import recovery479
+
+    print("EagleEye vorher vollständig schließen. Es entsteht ein neuer Arbeitsordner; der bisherige bleibt unverändert.", flush=True)
+    return _call(recovery479.main, ["--install-root", str(app), "--restore", *extra])
 
 
 def _personosint(args: list[str]) -> int:
@@ -217,11 +226,12 @@ def main(argv: list[str] | None = None) -> int:
             "quellen": lambda: _quellen(app),
             "analyse": lambda: _analyse(app, args.rest),
             "forschung": lambda: _forschung(app),
+            "wiederherstellen": lambda: _wiederherstellen(app, args.rest),
         }[args.entry]()
     except Exception as exc:  # noqa: BLE001 - show a readable message instead of a vanishing window
         print(f"\n{ENTRIES[args.entry].split(' – ')[0]} konnte nicht starten ({type(exc).__name__}: {exc}).", flush=True)
         code = 1
-    if (code or args.entry in ("diagnose", "quellen", "personosint-server")) and sys.stdin is not None and sys.stdin.isatty():
+    if (code or args.entry in ("diagnose", "quellen", "personosint-server", "wiederherstellen")) and sys.stdin is not None and sys.stdin.isatty():
         try:
             input("\nZum Schließen die Eingabetaste drücken … ")
         except (EOFError, KeyboardInterrupt):

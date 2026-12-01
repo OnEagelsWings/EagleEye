@@ -7,7 +7,7 @@ def test_real_server_entry_initializes_integrated_workspace(tmp_path):
     app = server.create_workspace_app(base_dir=tmp_path)
     assert str(app.version) == str(server.BUILD)
     paths = {route.path for route in app.routes}
-    assert "/workbench/checkpoint489" in paths
+    assert "/workbench/checkpoint489" not in paths, "retired page (docs/verschlankung/VERSTECKTE_SEITEN_BEWERTUNG.md)"
     assert "/graph464" in paths
     assert "/assistant471/generate" in paths
     with TestClient(app) as client:

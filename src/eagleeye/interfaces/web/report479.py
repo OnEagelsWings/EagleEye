@@ -212,17 +212,3 @@ def attach_report(app,build):
             headers={'Content-Disposition':'attachment; filename="EagleEye_'+safe_id+'_Arbeitsbericht'+suffix+'.md"',
                 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
 
-    @app.get('/workbench/recovery',response_class=HTMLResponse)
-    def recovery_help(request:Request,case_id:str=''):
-        case_access(app,request,case_id)
-        body=('<p>Die Offline-Sicherung enthält den <strong>gesamten Arbeitsordner mit allen Fällen</strong>, '
-            'Benutzerkonten, Originaldateien, Notizen, Berichten, Dossierexporten und lokalen Datenbanken. Gesichert werden reguläre Dateien innerhalb dieses Ordners. '
-            'Laufzeitumgebungen, Git-Metadaten und regenerierte Sitzungsdateien sind ausgenommen; extern referenzierte Dateien müssen separat gesichert werden. Sie ist kein fallbezogener Export.</p>'
-            '<ol><li>Serverfenster vollständig schließen.</li><li><strong>EAGLEEYE_SICHERUNG.bat</strong> öffnen; neue ZIP-Datei außerhalb des Arbeitsordners wählen.</li>'
-            '<li>Nur eine eigene vertrauenswürdige Sicherung über <strong>EAGLEEYE_WIEDERHERSTELLEN.bat</strong> auswählen. '
-            'Ein neuer Arbeitsordner wird angelegt; bestehende Ordner werden nicht überschrieben.</li>'
-            '<li>START_EAGLEEYE_PRO.bat öffnen, neu anmelden und Fall/Originalstellen kontrollieren.</li></ol>'
-            '<p>Die Sicherung ist unverschlüsselt. An einem eigenen geschützten Ort aufbewahren. Datei-Hashes prüfen Übertragungsintegrität, '
-            'nicht die Echtheit eines fremden Archivs. Bestehende Sitzungen werden beim Restore widerrufen; die Datenbank ändert sich dadurch '
-            'erst nach vollständiger Dateiprüfung. Der Beleg steht in restore-receipt.json.</p>')
-        return HTMLResponse(page('Sicherung und Wiederherstellung',case_id,body,build),headers={'Cache-Control':'no-store'})

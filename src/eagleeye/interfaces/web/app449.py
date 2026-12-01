@@ -128,7 +128,7 @@ def create_workspace_app449(*, base_dir=None):
         cases = visible_cases(identity)
         selected = choose_case(cases, case_id)
         if not selected:
-            return RedirectResponse("/legacy", status_code=303)
+            return RedirectResponse("/", status_code=303)
         snapshot = ctx.build449.team_review_snapshot_449(
             identity=identity,
             case_id=selected["case_id"],

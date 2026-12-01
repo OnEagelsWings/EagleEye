@@ -231,3 +231,13 @@ def test_research_bridge_needs_git_and_says_so_instead_of_crashing(tmp_path, mon
     monkeypatch.setenv("PATH", "C:\\Windows")
     assert windows_start.find_git() == str(git)
     assert os.environ["PATH"].split(os.pathsep)[0] == str(git.parent), "Git for Windows outside PATH is used"
+
+
+def test_restore_entry_runs_the_encrypted_restore_into_a_new_folder(tmp_path, monkeypatch):
+    from eagleeye.bootstrap import recovery479
+
+    seen = []
+    monkeypatch.setattr(recovery479, "main", lambda argv: seen.append(argv) or 0)
+    assert windows_start._wiederherstellen(tmp_path, []) == 0
+    assert seen == [["--install-root", str(tmp_path), "--restore"]]
+    assert "wiederherstellen" in windows_start.ENTRIES
