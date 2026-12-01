@@ -68,7 +68,7 @@ FORM = """<html><form id="form" name="form" action="/rp_web/erweitertesuche.xhtm
 <button type="submit" name="form:btnSuche" value="">Suchen</button></form></html>"""
 RESULT = """<html><table role="grid"><tbody id="ergebnissForm:selectedSuchErgebnisFormTable_data">
 <tr data-ri="0"><td>1</td><td>Berlin Amtsgericht Berlin (Charlottenburg) HRB 12345 B</td><td>Beispiel GmbH</td><td>Berlin</td><td>aktuell</td><td>AD CD HD</td></tr>
-<tr data-ri="1"><td>2</td><td>Nordrhein-Westfalen Amtsgericht Köln HRB 9876</td><td>Beispiel GmbH &amp; Co. KG</td><td>Köln</td><td>gelöscht</td><td>AD</td>
+<tr data-ri="1"><td>2</td><td>Nordrhein-Westfalen Amtsgericht Köln HRB 9876</td><td>BG Beispiel GmbH &amp; Co. KG</td><td>Köln</td><td>gelöscht</td><td>AD</td>
 <td><table><tr><td>Alte Firma GmbH</td><td>Bonn</td></tr></table></td></tr>
 </tbody></table></html>"""
 

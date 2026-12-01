@@ -218,7 +218,9 @@ def _parse(html: str) -> _FormParser:
 
 
 def _hr_row(cells: list[str]) -> dict[str, str] | None:
-    text = " ".join(cells)
+    # Gericht und Registernummer stehen in der zweiten Zelle; nur dort suchen, sonst hängt sich der
+    # Anfang des Firmennamens aus der Nachbarzelle an die Nummer („HRB 745715 DB“)
+    text = cells[1] if len(cells) > 1 and REGISTER_RE.search(cells[1]) else " ".join(cells)
     reg = REGISTER_RE.search(text)
     if not reg or len(cells) < 4:
         return None
