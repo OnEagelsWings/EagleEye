@@ -62,7 +62,7 @@ exclude = ["tests*", "archive*", "tools*"]
 
 [tool.setuptools.package-data]
 "eagleeye.interfaces.web" = ["assets/*.js"]
-personosint = ["static/*", "static/vendor/**/*"]
+personosint = ["static/*", "static/vendor/**/*", "data/*"]
 
 [tool.pytest.ini_options]
 minversion = "9.0"

@@ -175,6 +175,30 @@ Die Dienstanweisung steht auf der Seite: nur im angenommenen Auftrag, nur lesen,
 oder herunterladen, kein Kontakt. Bei Darstellungen von Kindesmissbrauch sofort abbrechen, nichts
 sichern, Büroleitung informieren, Meldung an Polizei bzw. jugendschutz.net.
 
+#### 3.4.4 Personenrecherche in der Tiefe (PersonOSINT)
+
+Die Personenrecherche läuft im Startmenü unter **PersonOSINT**; Ergebnisse übernehmt ihr in die
+Fallakte. Seit dieser Version gibt es dort zusätzlich:
+
+| Quelle | Was sie liefert | Grenzen |
+|---|---|---|
+| **Benutzernamen-Suche (viele Plattformen)** | Auf welchen von gut 700 Plattformen ein Benutzername vergeben ist (Foren, soziale Netzwerke, Spiele, Technik, Kleinanzeigen) | Gleicher Name heißt nicht gleiche Person. Die Statuszeile nennt, wie viele Plattformen nicht prüfbar waren (Sperre, Captcha) – „nicht prüfbar“ heißt nie „kein Konto“. Plattformen, deren Mitgliedschaft Gesundheit, Religion oder Sexualleben verrät (Art. 9 DSGVO), sind ausgeschlossen. |
+| **Presse Deutschland (Google News, Bing News)** | Presseberichte, in denen der genaue Name oder die Firma vorkommt | Nur Überschrift und Anriss; den Artikel selbst als Web-Beleg sichern. |
+| **Handelsregister** | Zu einer **Firma**: Registergericht, Registernummer, Sitz, Status | Nur einzeln (bei der Firma „Suchen“), höchstens 15 Suchen je Stunde – das Portal erlaubt 60 Abrufe je Stunde. Personensuche bietet das Portal nicht: Firma suchen, Auszug (AD) im Portal öffnen. |
+| **Sanktionslisten UN, USA (OFAC), EU** | Abgleich mit den amtlichen Listen, mit Aliasnamen und Geburtsdatum | Einmal laden unter **Verwaltung → Quellen & Daten** (Knopf „Herunterladen“); danach wird lokal gesucht, nichts verlässt den Rechner. Namensgleichheit ist kein Treffer. Lädt die EU-Liste nicht, die Datei nach kostenloser EU-Anmeldung herunterladen und hochladen. |
+| **Websuche über Brave** | Führt die Suchanfragen der Tiefenrecherche aus | Eigener Schlüssel nötig (kostenloses Monatsguthaben, Kreditkarte zur Bestätigung): api-dashboard.search.brave.com → Schlüssel unter **Quellen & Daten** eintragen. Wird nur genutzt, wenn keine eigene SearXNG-Instanz eingetragen ist. |
+| **UK Companies House** | Funktionen von Personen in britischen Firmen | Kostenloser Schlüssel: developer.company-information.service.gov.uk → „Create an application“ → REST-Schlüssel unter **Quellen & Daten**. |
+
+**Folgesuchen gesammelt freigeben.** Aus bestätigten Treffern entstehen Vorschläge (neuer
+Benutzername, Firma, Domain …). Neben der einzelnen Freigabe gibt es **Alle freigeben & suchen**:
+höchstens 10 Vorschläge je Klick, das Handelsregister nie dabei, die Freigabe steht im Protokoll.
+Die Tiefenrecherche verfolgt starke neue Spuren – jetzt auch Firmen – selbständig bis zur
+eingestellten Tiefe.
+
+**Geführte Recherchewege** (Links, nichts wird automatisch abgefragt): Insolvenzbekanntmachungen
+(Name mit Sitz oder Wohnort; Einträge werden nach sechs Monaten gelöscht), Unternehmensregister
+und Bundesanzeiger.
+
 ### 3.5 Zeit, Auslagen, Wiedervorlagen
 In der Auftragsakte:
 

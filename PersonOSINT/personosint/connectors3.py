@@ -132,8 +132,11 @@ class _FormParser(HTMLParser):
         self._select: dict[str, Any] | None = None
         self._textarea: str | None = None
         self._link: list[Any] | None = None
-        self._row: list[str] | None = None
-        self._cell: list[str] | None = None
+        #: Ergebniszeile (tr mit data-ri): Zellen in Dokumentreihenfolge wie BeautifulSoup find_all("td"),
+        #: verschachtelte Tabellen (Firmenhistorie) eingeschlossen
+        self._row: list[list[str]] | None = None
+        self._row_depth = 0
+        self._open_cells: list[int] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: (v or "") for k, v in attrs}
@@ -142,10 +145,14 @@ class _FormParser(HTMLParser):
             self.forms[a.get("id") or a.get("name") or f"form{len(self.forms)}"] = self._form
         elif tag == "a":
             self._link = [a.get("href", ""), ""]
-        elif tag == "tr" and "data-ri" in a:
-            self._row = []
+        elif tag == "tr":
+            if self._row is not None:
+                self._row_depth += 1
+            elif "data-ri" in a:
+                self._row, self._row_depth, self._open_cells = [], 0, []
         elif tag == "td" and self._row is not None:
-            self._cell = []
+            self._row.append([])
+            self._open_cells.append(len(self._row) - 1)
         if self._form is None:
             return
         name = a.get("name", "")
@@ -183,20 +190,23 @@ class _FormParser(HTMLParser):
         elif tag == "a" and self._link is not None:
             self.links.append((self._link[0], " ".join(self._link[1].split())))
             self._link = None
-        elif tag == "td" and self._cell is not None and self._row is not None:
-            self._row.append(" ".join("".join(self._cell).split()))
-            self._cell = None
+        elif tag == "td" and self._row is not None and self._open_cells:
+            self._open_cells.pop()
         elif tag == "tr" and self._row is not None:
-            self.rows.append(self._row)
-            self._row = None
+            if self._row_depth:
+                self._row_depth -= 1
+            else:
+                self.rows.append([" ".join("".join(c).split()) for c in self._row])
+                self._row, self._open_cells = None, []
         elif tag == "textarea":
             self._textarea = None
 
     def handle_data(self, data: str) -> None:
         if self._link is not None:
             self._link[1] += data
-        if self._cell is not None:
-            self._cell.append(data)
+        if self._row is not None:
+            for i in self._open_cells:
+                self._row[i].append(data)
 
 
 def _parse(html: str) -> _FormParser:

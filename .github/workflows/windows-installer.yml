@@ -156,7 +156,7 @@ jobs:
           Remove-Item Env:PYTHONPATH, Env:PYTHONHOME
           python packaging/windows/check_dlls.py "$app\runtime"
           if ($LASTEXITCODE) { throw "Laufzeit unvollständig: fehlende DLL-Abhängigkeiten" }
-          & $py -I -X utf8 -c "import eagleeye.interfaces.web.app500, eagleeye.bootstrap.windows_start, personosint.vault_app, personosint.fallakte as f, tkinter, fitz, cv2, numpy, cryptography, docx, segno, pypdfium2, psycopg; assert f.available(); print('Tcl/Tk', tkinter.Tcl().eval('info patchlevel'))"
+          & $py -I -X utf8 -c "import eagleeye.interfaces.web.app500, eagleeye.bootstrap.windows_start, personosint.vault_app, personosint.fallakte as f, personosint.usernames as u, tkinter, fitz, cv2, numpy, cryptography, docx, segno, pypdfium2, psycopg; assert f.available(); assert len(u.sites()) >= 100, 'Plattformliste fehlt'; print('Tcl/Tk', tkinter.Tcl().eval('info patchlevel'), '| Benutzernamen-Plattformen:', len(u.sites()))"
           if ($LASTEXITCODE) { throw "Importprüfung fehlgeschlagen" }
           $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\EagleEye"
           $shell = New-Object -ComObject WScript.Shell
