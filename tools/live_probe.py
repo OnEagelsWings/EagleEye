@@ -93,9 +93,9 @@ def _hr_diagnose(http) -> None:
     start = sess.get(c3.HR_BASE + "welcome.xhtml")
     print(f"  Startseite: HTTP {start.status} → {start.url} ({len(start.body)} Bytes)")
     parsed = c3._parse(start.text)
-    for href, text in parsed.links:
+    for href, text, ident, onclick in parsed.links:
         if "such" in (href + text).casefold() or "search" in (href + text).casefold():
-            print(f"    Link: {text[:40]!r} → {href[:160]!r}")
+            print(f"    Link: {text[:40]!r} → {href[:80]!r} id={ident!r} onclick={onclick[:160]!r}")
     print("    Formulare:", {k: [n for n, _ in f["fields"]][:12] + [b[0] for b in f["buttons"]][:6] for k, f in parsed.forms.items()})
     for target in (c3.HR_BASE + "erweitertesuche.xhtml", c3.HR_BASE + "normalesuche.xhtml"):
         page = sess.get(target, {"Referer": start.url or c3.HR_BASE})

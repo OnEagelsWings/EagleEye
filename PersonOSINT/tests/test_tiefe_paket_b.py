@@ -50,7 +50,11 @@ def test_google_and_bing_news_read_german_press_with_real_article_links():
         SRC["google_news"].run("name", "X Y", Routes({"https://news.google.com/": (200, '<!DOCTYPE x [<!ENTITY a "b">]><rss/>')}))
 
 
-WELCOME = '<html><a href="/rp_web/erweitertesuche.xhtml?cid=1">Erweiterte Suche</a></html>'
+WELCOME = """<html><form id="naviForm" name="naviForm" method="post" action="/rp_web/welcome.xhtml">
+<input type="hidden" name="naviForm" value="naviForm"/><input type="hidden" name="javax.faces.ViewState" value="nav-vs"/>
+<a id="naviForm:normaleSucheLink" href="#" onclick="mojarra.jsfcljs(document.getElementById('naviForm'),{'naviForm:normaleSucheLink':'naviForm:normaleSucheLink'},'');return false">Normale Suche</a>
+<a id="naviForm:erweiterteSucheLink" href="#" onclick="mojarra.jsfcljs(document.getElementById('naviForm'),{'naviForm:erweiterteSucheLink':'naviForm:erweiterteSucheLink'},'');return false">Erweiterte Suche</a>
+</form></html>"""
 FORM = """<html><form id="form" name="form" action="/rp_web/erweitertesuche.xhtml" method="post">
 <input type="hidden" name="form" value="form"/><input type="hidden" name="javax.faces.ViewState" value="vs-123"/>
 <textarea name="form:schlagwoerter"></textarea>
@@ -76,6 +80,8 @@ class FakeSession:
 
     def post(self, url, fields, headers=None):
         self.calls.append(("POST", url, fields))
+        if url.endswith("welcome.xhtml"):      # Navigation: Weiterleitung auf das Suchformular
+            return HttpResponse(200, FORM.encode(), "https://www.handelsregister.de/rp_web/erweitertesuche.xhtml")
         return HttpResponse(200, self.result.encode(), url)
 
 
@@ -96,7 +102,11 @@ def test_handelsregister_form_flow_results_and_hourly_limit(monkeypatch):
     first = hits[0]
     assert first["data"]["registergericht"] == "Berlin (Charlottenburg)" and first["data"]["sitz"] == "Berlin"
     assert first["data"]["status"] == "aktuell" and first["url"] != hits[1]["url"], "each company gets its own address (no duplicates)"
-    assert [c[1].rsplit("/", 1)[-1] for c in sess.calls] == ["welcome.xhtml", "erweitertesuche.xhtml?cid=1", "erweitertesuche.xhtml"]
+    assert [(c[0], c[1].rsplit("/", 1)[-1]) for c in sess.calls] == [("GET", "welcome.xhtml"), ("POST", "welcome.xhtml"),
+                                                                     ("POST", "erweitertesuche.xhtml")]
+    nav = dict(sess.calls[1][2])
+    assert nav["naviForm:erweiterteSucheLink"] == "naviForm:erweiterteSucheLink" and nav["javax.faces.ViewState"] == "nav-vs"
+    assert "naviForm:normaleSucheLink" not in nav, "only the clicked link is sent"
     sent = dict(sess.calls[-1][2])
     assert sent["form:schlagwoerter"] == "Beispiel GmbH" and sent["form:schlagwortOptionen"] == "1"
     assert sent["javax.faces.ViewState"] == "vs-123" and sent["form:btnSuche"] == "Suchen" and sent["form:registerArt_input"] == ""
@@ -119,6 +129,16 @@ def test_handelsregister_refuses_changed_pages_and_foreign_hosts(monkeypatch):
             if url.endswith("welcome.xhtml"):
                 return HttpResponse(200, b'<a href="https://evil.example/x">Erweiterte Suche</a>', url)
             return super().get(url, headers)
+
+    class PlainLink(FakeSession):
+        def get(self, url, headers=None):
+            if url.endswith("welcome.xhtml"):
+                return HttpResponse(200, b'<a href="/rp_web/erweitertesuche.xhtml?cid=1">Erweiterte Suche</a>', url)
+            return super().get(url, headers)
+
+    plain = PlainLink()
+    assert len(SRC["handelsregister"].run("employer", "Beispiel GmbH", SessionHttp(plain))) == 2
+    assert plain.calls[0][:2] == ("GET", "https://www.handelsregister.de/rp_web/erweitertesuche.xhtml?cid=1"), "a plain link is followed"
 
     with pytest.raises(SourceError, match="nicht freigegeben"):
         SRC["handelsregister"].run("employer", "Beispiel GmbH", SessionHttp(Elsewhere()))

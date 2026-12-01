@@ -126,7 +126,8 @@ class _FormParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.forms: dict[str, dict[str, Any]] = {}
-        self.links: list[tuple[str, str]] = []
+        #: (href, Text, id, onclick) – JSF-Navigation steckt in id/onclick, href ist dann „#“
+        self.links: list[tuple[str, str, str, str]] = []
         self.rows: list[list[str]] = []
         self._form: dict[str, Any] | None = None
         self._select: dict[str, Any] | None = None
@@ -144,7 +145,7 @@ class _FormParser(HTMLParser):
             self._form = {"action": a.get("action", ""), "fields": [], "buttons": []}
             self.forms[a.get("id") or a.get("name") or f"form{len(self.forms)}"] = self._form
         elif tag == "a":
-            self._link = [a.get("href", ""), ""]
+            self._link = [a.get("href", ""), "", a.get("id", ""), a.get("onclick", "")]
         elif tag == "tr":
             if self._row is not None:
                 self._row_depth += 1
@@ -188,7 +189,7 @@ class _FormParser(HTMLParser):
         elif tag == "form":
             self._form = None
         elif tag == "a" and self._link is not None:
-            self.links.append((self._link[0], " ".join(self._link[1].split())))
+            self.links.append((self._link[0], " ".join(self._link[1].split()), self._link[2], self._link[3]))
             self._link = None
         elif tag == "td" and self._row is not None and self._open_cells:
             self._open_cells.pop()
@@ -231,12 +232,24 @@ def handelsregister_search(session: Any, term: str) -> list[dict[str, str]]:
     start = session.get(HR_BASE + "welcome.xhtml")
     if start.status != 200:
         raise SourceError(f"Handelsregister nicht erreichbar (HTTP {start.status})")
+    home = _parse(start.text)
+    link = next((lk for lk in home.links if re.search(r"erweiterte suche|advanced search", lk[1], re.I)), None)
     target = HR_BASE + "erweitertesuche.xhtml"
-    for href, text in _parse(start.text).links:
-        if re.search(r"erweiterte suche|advanced search", text, re.I) and href and not href.startswith(("#", "javascript")):
-            target = urljoin(start.url or HR_BASE, href)
-            break
-    page = session.get(target)
+    if link and link[0] and not link[0].startswith(("#", "javascript")):
+        page = session.get(urljoin(start.url or HR_BASE, link[0]))
+    elif link and ":" in link[2]:
+        # JSF-Befehlslink: Das Navigationsformular wird mit dem Parameter des Links abgeschickt (wie ein Klick im Browser)
+        form_id = link[2].split(":", 1)[0]
+        nav = home.forms.get(form_id)
+        if not nav:
+            raise SourceError("Navigation des Handelsregisters hat sich geändert – bitte vorerst manuell suchen")
+        pair = re.search(r"\{\s*'([^']+)'\s*:\s*'([^']*)'", link[3])
+        param = (pair.group(1), pair.group(2)) if pair else (link[2], link[2])
+        page = session.post(urljoin(start.url or HR_BASE, nav["action"] or "welcome.xhtml"), nav["fields"] + [param],
+                            {"Referer": start.url or HR_BASE})
+        target = page.url or target
+    else:
+        page = session.get(target)
     if page.status != 200:
         raise SourceError(f"Suchformular des Handelsregisters nicht erreichbar (HTTP {page.status})")
     form = _parse(page.text).forms.get("form")
