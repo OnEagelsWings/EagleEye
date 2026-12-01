@@ -5,6 +5,12 @@ name: EagleEye Live-Recherche-Probe
 # und welche Datenquellen von Fallakte und PersonOSINT wirklich antworten.
 on:
   workflow_dispatch:
+    inputs:
+      teil:
+        description: 'alle = vollständige Probe, tiefe = nur Tiefenpakete (Presse, Handelsregister, Sanktionslisten)'
+        default: 'alle'
+        type: choice
+        options: ['alle', 'tiefe']
   push:
     paths:
       - 'tools/live_probe.py'
@@ -41,9 +47,11 @@ jobs:
           python -m pip install --disable-pip-version-check -q -r /tmp/posint-req.txt
 
       - name: TED (EU-Ausschreibungen) live
+        if: inputs.teil != 'tiefe'
         run: python tools/live_probe.py ted
 
       - name: Tor installieren und starten
+        if: inputs.teil != 'tiefe'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq tor
@@ -56,6 +64,7 @@ jobs:
           echo "Tor wurde nicht bereit"; sudo journalctl -u tor@default --no-pager | tail -30; exit 1
 
       - name: Darknet-Modul live (Ahmia über Tor, Onion-Seite als Beleg)
+        if: inputs.teil != 'tiefe'
         run: python tools/live_probe.py darknet
 
       - name: Tiefenpakete live (Presse, Handelsregister, Sanktionslisten UN/OFAC/EU)
@@ -63,7 +72,7 @@ jobs:
         run: python tools/live_probe.py tiefe
 
       - name: Benutzernamen-Plattformen kalibrieren (Maigret-Daten)
-        if: always()
+        if: always() && inputs.teil != 'tiefe'
         continue-on-error: true
         run: |
           python -m pip download --no-deps --disable-pip-version-check -q maigret==0.6.7 -d /tmp/maigret
@@ -71,7 +80,7 @@ jobs:
           python tools/username_sites.py calibrate --maigret /tmp/maigret-data.json --report quellen-benutzernamen-kalibrierung.md
 
       - name: Ausgelieferte Benutzernamen-Plattformen erneut prüfen
-        if: always()
+        if: always() && inputs.teil != 'tiefe'
         continue-on-error: true
         run: |
           if [ -f PersonOSINT/personosint/data/username_sites.json ]; then
@@ -81,14 +90,14 @@ jobs:
           fi
 
       - name: Quellen der Fallakte live
-        if: always()
+        if: always() && inputs.teil != 'tiefe'
         continue-on-error: true
         run: |
           python tools/quellen_pruefen_fallakte.py --out quellen-fallakte.md
           cat quellen-fallakte.md
 
       - name: Quellen von PersonOSINT live
-        if: always()
+        if: always() && inputs.teil != 'tiefe'
         continue-on-error: true
         working-directory: PersonOSINT
         run: |

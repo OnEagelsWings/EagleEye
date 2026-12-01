@@ -85,6 +85,28 @@ def probe_darknet() -> int:
     return 0 if total else 1
 
 
+def _hr_diagnose(http) -> None:
+    """Zeigt, wie das Registerportal antwortet (Statuscodes, Weiterleitungen, Links, Formularfelder)."""
+    from personosint import connectors3 as c3
+
+    sess = http.session()
+    start = sess.get(c3.HR_BASE + "welcome.xhtml")
+    print(f"  Startseite: HTTP {start.status} → {start.url} ({len(start.body)} Bytes)")
+    parsed = c3._parse(start.text)
+    for href, text in parsed.links:
+        if "such" in (href + text).casefold() or "search" in (href + text).casefold():
+            print(f"    Link: {text[:40]!r} → {href[:160]!r}")
+    print("    Formulare:", {k: [n for n, _ in f["fields"]][:12] + [b[0] for b in f["buttons"]][:6] for k, f in parsed.forms.items()})
+    for target in (c3.HR_BASE + "erweitertesuche.xhtml", c3.HR_BASE + "normalesuche.xhtml"):
+        page = sess.get(target, {"Referer": start.url or c3.HR_BASE})
+        print(f"  {target.rsplit('/', 1)[-1]}: HTTP {page.status} → {page.url} ({len(page.body)} Bytes)")
+        if page.status != 200:
+            print("    Antwort:", " ".join(page.text.split())[:600])
+        else:
+            forms = c3._parse(page.text).forms
+            print("    Formulare:", {k: [n for n, _ in f["fields"]][:25] + [b[0] for b in f["buttons"]][:6] for k, f in forms.items()})
+
+
 def probe_tiefe() -> int:
     """Tiefenpakete A/B: Presse (Google/Bing), Handelsregister, amtliche Sanktionslisten (UN, OFAC, EU)."""
     import tempfile
@@ -104,9 +126,13 @@ def probe_tiefe() -> int:
             hits = src[key].run(kind, value, http)
         except SourceError as exc:
             print(f"✗ {src[key].label} „{value}“: {exc}")
+            if key == "handelsregister":
+                _hr_diagnose(http)
             ok = False
             continue
         print(f"{'✓' if hits else '✗'} {src[key].label} „{value}“: {len(hits)} Treffer in {time.monotonic() - started:.1f} s")
+        if key == "handelsregister" and not hits:
+            _hr_diagnose(http)
         for h in hits[:3]:
             print("    ", h["title"][:90], "|", h["url"][:100], "|", h["snippet"][:120])
         ok = ok and bool(hits)
@@ -114,11 +140,13 @@ def probe_tiefe() -> int:
         ref = RefData(Database(Path(tmp) / "r.db"), Path(tmp))
         from personosint.opsec import DIRECT, build_opener
 
-        for name, probe_name in (("un_sanktionen", "Kim Jong Un"), ("ofac_sdn", "Nicolas Maduro Moros"), ("eu_sanktionen", "Vladimir Putin")):
+        for name, probe_name in (("un_sanktionen", ""), ("ofac_sdn", "Nicolas Maduro Moros"), ("eu_sanktionen", "Vladimir Putin")):
             started = time.monotonic()
             ref.download_async(name, lambda: build_opener(DIRECT))
             ref.wait(name, timeout=600)
             row = next(r for r in ref.status() if r["name"] == name)
+            if not probe_name and row["records"]:   # einen tatsächlich gelisteten Namen nehmen
+                probe_name = ref.db.one("SELECT name FROM ref_records WHERE dataset = ? AND kind = 'Person' ORDER BY id LIMIT 1", (name,))["name"]
             hits = ref.findings(name, "name", probe_name) if row["records"] else []
             good = row["records"] > 100
             print(f"{'✓' if good else '✗'} {DATASETS[name]['label']}: {row['status']}, {row['records']} Einträge in "
