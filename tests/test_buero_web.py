@@ -261,3 +261,25 @@ def test_accounts_change_reset_and_lock(workspace):
     assert client.post("/buero/team/sperren", data={"csrf": token, "username": "qa471", "active": "0"}).status_code == 422
     client.post("/buero/team/sperren", data={"csrf": token, "username": "anna", "active": "1"})
     assert ident.authenticate(username="anna", password="Morgenrot&Kanne_58", client_fingerprint=fp) is not None
+
+
+
+@ws
+def test_start_page_is_a_workplace_with_cards_tools_and_search(workspace):
+    app, client, user, legacy_case, *_ = workspace
+    csrf_session(workspace)
+    empty = client.get("/buero").text
+    assert "Werkzeuge stehen bereit, sobald ein Auftrag" in empty, "no tools without an accepted mandate"
+    created = _new(client)
+    case_id = created.headers["location"].split("case_id=")[1].split("&")[0]
+    pending = client.get("/buero").text
+    assert "Weiterarbeiten" in pending and "Auftragsprüfung</a>" in pending, "an unscreened mandate leads to its screening"
+    assert _screen(client, case_id, 1).status_code == 303
+    page = client.get("/buero").text
+    assert "Arbeitsplatz" in page and "Braucht Aufmerksamkeit" in page and 'id="ws-filter"' in page
+    assert f'href="/workbench?case_id={case_id}"' in page, "accepted mandate: continue in the guided workflow"
+    for tool in ("/workbench/intel/web", "/workbench/ted", "/workbench/darknet", "/workbench/report", "/provenance466"):
+        assert f'data-tool="{tool}" href="{tool}?case_id={case_id}"' in page, tool
+    assert 'src="/buero/arbeitsplatz.js"' in page and "<script>" not in page, "no inline script (content security policy)"
+    js = client.get("/buero/arbeitsplatz.js")
+    assert js.status_code == 200 and "ws-case" in js.text and js.headers["content-type"].startswith("text/javascript")

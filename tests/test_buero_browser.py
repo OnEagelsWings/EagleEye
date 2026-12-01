@@ -47,7 +47,7 @@ def test_office_pages_in_chromium(tmp_path):
                 page.wait_for_load_state()
                 assert urlparse(page.url).path == "/buero", "a fresh office starts in the office overview"
 
-                page.get_by_role("link", name="Neuen Auftrag anlegen").click()
+                page.get_by_role("link", name="+ Neuer Auftrag").click()
                 page.get_by_label("Art des Mandanten").select_option("kanzlei")
                 page.get_by_label("Name", exact=True).fill("Kanzlei Weber")
                 page.get_by_label("Titel des Auftrags").fill("Vermögensermittlung Schuldner M.")

@@ -60,7 +60,7 @@ def create_workspace_app457(*, base_dir=None):
         cases = visible_cases(identity)
         selected = choose_case(cases, case_id)
         if not selected:
-            return RedirectResponse("/legacy", status_code=303)
+            return RedirectResponse("/", status_code=303)
         snap = ctx.workspace_reliability_457.snapshot(
             identity=identity,
             case_id=selected["case_id"],

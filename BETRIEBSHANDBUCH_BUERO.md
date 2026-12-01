@@ -58,6 +58,18 @@ Konten: Jede Person ändert ihr Passwort unter **Büro → Mein Konto**. Die Bü
 unter **Team** ein Passwort zurücksetzen (die Person muss beim nächsten Anmelden ein eigenes
 wählen) und Konten sperren – gesperrte Konten werden sofort abgemeldet.
 
+## 2a. Der Arbeitsplatz (Startseite)
+
+Nach dem Anmelden öffnet sich der **Arbeitsplatz**:
+
+- oben die Suche über alle Aufträge (Aktenzeichen, Mandant, Titel) und **+ Neuer Auftrag**;
+- **Weiterarbeiten**: je offenem Auftrag eine Karte mit Stand, Abgabefrist, Fortschritt der Arbeitsliste und den
+  nächsten Schritten (Weiterarbeiten, Recherche, Beleg sichern, Befunde, Bericht). Solange die Auftragsprüfung offen ist,
+  führt die Karte direkt dorthin;
+- **Braucht Aufmerksamkeit**: offene Prüfungen, Fristen, Budget, überfällige Rechnungen, Sicherung;
+- **Werkzeuge** nach Arbeitsschritt (Recherchieren, Belegen, Auswerten, Berichten) für den gewählten Auftrag;
+- darunter alle Aufträge als Tabelle.
+
 ## 3. Ein Auftrag von Anfang bis Ende
 
 ### 3.1 Auftrag anlegen
@@ -277,13 +289,11 @@ mit der Steuerberatung abstimmen.
 6. Ist die letzte Sicherung älter als das eingestellte Intervall (Vorgabe 7 Tage), erinnert das
    Büro unter „Braucht Aufmerksamkeit“.
 
-**Wiederherstellen:** EagleEye schließen, `EAGLEEYE_WIEDERHERSTELLEN.bat` starten, die
+**Wiederherstellen:** EagleEye schließen, im Startmenü **EagleEye → Werkzeuge → Sicherung
+wiederherstellen** starten (ZIP-Fassung: `EAGLEEYE_WIEDERHERSTELLEN.bat`), die
 `.eebak`-Datei wählen, im Fenster das Passwort eingeben und einen Zielordner wählen. Es entsteht
 ein neuer Arbeitsordner; der bisherige bleibt unverändert. Alle Anmeldungen müssen danach neu
 erfolgen.
-
-**Weiterhin möglich:** `EAGLEEYE_SICHERUNG.bat` bei geschlossener App erzeugt eine
-unverschlüsselte ZIP – nur auf ein verschlüsseltes Laufwerk legen.
 
 Empfehlung: wöchentlich sichern, eine Kopie außer Haus aufbewahren, die Wiederherstellung einmal
 im Quartal ausprobieren.

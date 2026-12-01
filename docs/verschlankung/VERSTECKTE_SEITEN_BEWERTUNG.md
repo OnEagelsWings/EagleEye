@@ -18,9 +18,18 @@ Von den ursprünglich 17 Seiten sind drei bereits übernommen: Darknet (Seite 8)
 | 12 Case Workflow (374) | ja | nein („über die Schnittstelle einrichten“) | Budgets und Übergaben; Team-Zuordnung im Büro deckt den Bedarf | entfernen |
 | 13 Sprache → Crawler (378) | ja | ja, aber ohne Spracherkennung wirkungslos | hängt an Seite 12 | entfernen |
 | 14 /legacy (450) | ja | wie Seite 1 | bereits in Build 476 bewusst stillgelegt | entfernen |
-| 16 Sicherung alt (479) | ja | nein (nur Text) | beschreibt die unverschlüsselte Sicherung per .bat; widerspricht der verschlüsselten Datensicherung | entfernen, samt `EAGLEEYE_SICHERUNG.bat` und `EAGLEEYE_WIEDERHERSTELLEN.bat` |
+| 16 Sicherung alt (479) | ja | nein (nur Text) | beschreibt die unverschlüsselte Sicherung per .bat; widerspricht der verschlüsselten Datensicherung | entfernen, samt `EAGLEEYE_SICHERUNG.bat` (unverschlüsselt). `EAGLEEYE_WIEDERHERSTELLEN.bat` bleibt: Sie spielt auch die verschlüsselten Büro-Sicherungen zurück |
 | 17 Prüfcheckpoint 489 | ja | nein | doppelt zu „Arbeitsbericht & Prüfung“ | entfernen |
 
 **Ergebnis:** Keine der 14 Seiten wird im Büroalltag gebraucht; 10 haben gar keine Bedienelemente. Übernommen wurde die Regel
 „Abzug bei häufigen Namen“ aus Seite 9 (Trefferbewertung in PersonOSINT); das Widerspruchs-Veto gab es dort schon. Die Seiten selbst, ihre Schnittstellen und die nur von ihnen genutzten Dienste fallen im
 Aufräumschritt weg (Liste: `docs/verschlankung/module.csv`, `adressen.csv`).
+
+## Umsetzung (01.12.2026)
+
+Alle 14 Seiten und ihre eigenen Schnittstellen sind aus der ausgelieferten Anwendung entfernt (`src/eagleeye/interfaces/web/retired500.py`,
+Test `tests/test_retired500.py`: jede Adresse antwortet mit 404, kein Menü verlinkt sie). Die Seiten waren in bis zu 20
+historischen Programmschichten jeweils neu definiert; die oberste Schicht nimmt sie deshalb zentral heraus. Die alte
+Sicherungsseite (16) ist auch im Quelltext gelöscht, ebenso `EAGLEEYE_SICHERUNG.bat`. Dienste, die spätere Bausteine
+mitbenutzen (z. B. der Fallablauf aus Build 374 für Dossier und Prüfungen), bleiben bis zum Entfernen der historischen
+Schichten. Das Windows-Setup hat dafür einen eigenen Eintrag **Werkzeuge → Sicherung wiederherstellen** bekommen.

@@ -70,6 +70,7 @@ Name: "{group}\Analyse-Arbeitsplatz"; Filename: "{#Py}"; Parameters: "{#Start} a
 Name: "{group}\Forschungs-Brücke"; Filename: "{#Py}"; Parameters: "{#Start} forschung"; WorkingDir: "{app}"; Comment: "Öffentliche Sachthemen, mit manueller Freigabe"
 Name: "{group}\Werkzeuge\Arbeitsordner wählen"; Filename: "{#Py}"; Parameters: "{#Start} datenordner"; WorkingDir: "{app}"
 Name: "{group}\Werkzeuge\Startdiagnose"; Filename: "{#Py}"; Parameters: "{#Start} diagnose"; WorkingDir: "{app}"
+Name: "{group}\Werkzeuge\Sicherung wiederherstellen"; Filename: "{#Py}"; Parameters: "{#Start} wiederherstellen"; WorkingDir: "{app}"; Comment: "Verschlüsselte Büro-Sicherung (.eebak) in einen neuen Arbeitsordner zurückspielen"
 Name: "{group}\Anleitung"; Filename: "{win}\notepad.exe"; Parameters: """{app}\docs\LIESMICH.md"""
 Name: "{group}\Betriebshandbuch Büro"; Filename: "{win}\notepad.exe"; Parameters: """{app}\docs\BETRIEBSHANDBUCH_BUERO.md"""
 Name: "{group}\EagleEye deinstallieren"; Filename: "{uninstallexe}"

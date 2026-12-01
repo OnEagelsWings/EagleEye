@@ -45,7 +45,43 @@ CSS = EXTRA_CSS + (
     '.q .row label{display:inline-flex;gap:.35rem;align-items:center;margin:0 1.2rem .4rem 0}.q .row input{width:auto;margin:0}'
     '#arbeitsliste td button{padding:.3rem .7rem;font-size:.9rem}#arbeitsliste td form{margin:.1rem 0}'
     'ul.attention{padding-left:1.2rem}ul.attention li{margin:.3rem 0}main th{word-break:normal;overflow-wrap:normal;hyphens:manual}'
-    'td.num,td.date{white-space:nowrap;word-break:normal}.pill{white-space:nowrap}</style>')
+    'td.num,td.date{white-space:nowrap;word-break:normal}.pill{white-space:nowrap}'
+    '.ws-head{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:center;justify-content:space-between;margin:0 0 1rem}'
+    '.ws-head p{margin:.1rem 0 0;color:#b9c7d6}.ws-search{flex:1 1 260px;max-width:520px}.ws-search input{width:100%}'
+    '.ws-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:1rem;align-items:start;margin-top:1rem}'
+    '@media (max-width:1100px){.ws-grid{grid-template-columns:1fr}}'
+    '.ws-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.8rem}'
+    '.ws-card{margin:0;display:flex;flex-direction:column;gap:.45rem}.ws-card h3{margin:0;font-size:1.02rem;line-height:1.3}'
+    '.ws-card .az{font-family:ui-monospace,Consolas,monospace;font-size:.85rem;color:#9af3de}'
+    '.ws-meta{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font-size:.88rem;color:#b9c7d6}'
+    '.ws-bar{height:6px;border-radius:3px;background:#24405f;overflow:hidden}.ws-bar span{display:block;height:100%;background:#9af3de}'
+    '.ws-acts{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:auto}.ws-acts a{font-size:.86rem;padding:.28rem .55rem;'
+    'border:1px solid #647b93;border-radius:6px;text-decoration:none}.ws-acts a.main{background:#9af3de;color:#0b1d2e;border-color:#9af3de;font-weight:600}'
+    '.ws-tools h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:#b9c7d6;margin:.9rem 0 .35rem}'
+    '.ws-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.4rem}'
+    '.ws-tiles a{display:block;padding:.5rem .6rem;border:1px solid #2f4c6b;border-radius:8px;text-decoration:none;font-size:.9rem;line-height:1.25}'
+    '.ws-tiles a small{display:block;color:#b9c7d6;font-size:.78rem;margin-top:.15rem}.ws-tiles a:hover{border-color:#9af3de}'
+    '.ws-done{color:#9af3de}.ws-empty{border:1px dashed #647b93;border-radius:10px;padding:1rem}</style>')
+
+WORKPLACE_JS = """(function () {
+  var filter = document.getElementById("ws-filter");
+  if (filter) filter.addEventListener("input", function () {
+    var q = filter.value.trim().toLowerCase();
+    document.querySelectorAll("[data-search]").forEach(function (card) {
+      card.hidden = q !== "" && card.getAttribute("data-search").indexOf(q) < 0;
+    });
+    document.querySelectorAll("section[aria-label='Aufträge'] tbody tr").forEach(function (row) {
+      row.hidden = q !== "" && row.textContent.toLowerCase().indexOf(q) < 0;
+    });
+  });
+  var pick = document.getElementById("ws-case");
+  if (pick) pick.addEventListener("change", function () {
+    document.querySelectorAll("a[data-tool]").forEach(function (a) {
+      a.href = a.getAttribute("data-tool") + "?case_id=" + encodeURIComponent(pick.value);
+    });
+  });
+})();
+"""
 
 GLOBAL_ROLES = {"investigator": "Ermittler/in – legt Aufträge an, sieht nur zugeordnete Aufträge",
                 "reviewer": "Prüfer/in – prüft Befunde zugeordneter Aufträge",
@@ -189,6 +225,79 @@ def _csv(rows: list[list], filename: str) -> Response:
 
 # ---------------------------------------------------------------- page bodies
 
+#: Werkzeuge der Startseite nach Arbeitsschritten (Pfad, Name, kurze Erklärung) – alle fallbezogen
+TOOLS = (
+    ("Recherchieren", (("/workbench/public-sources", "Quellen & Personen", "Register, Presse, Konten"),
+                       ("/workbench/plan496", "Ermittlungsplan", "Was als Nächstes?"),
+                       ("/workbench/ted", "EU-Ausschreibungen", "Aufträge und Vergaben"),
+                       ("/workbench/darknet", "Darknet (Tor)", "nur freigegebene Quellen"))),
+    ("Belegen", (("/workbench/intel/web", "Web-Beleg sichern", "WARC, Zeitstempel"),
+                 ("/workbench/document", "Dokumente", "PDF, Word, Scans"),
+                 ("/provenance466", "Belegprüfung", "Herkunft prüfen"))),
+    ("Auswerten", (("/workbench/findings", "Befunde", "schreiben und prüfen"),
+                   ("/workbench/personanalyse", "Personenanalyse", "Kandidaten abgleichen"),
+                   ("/workbench/intel/network", "Netzwerk", "Beziehungen"))),
+    ("Berichten", (("/workbench/report", "Arbeitsbericht", "Prüfung und Export"),
+                   ("/buero/auftrag", "Auftragsakte", "Zeit, Auslagen, Rechnung"))),
+)
+
+
+def _workplace_top(request, user, view: dict) -> str:
+    """Kopf der Startseite: Begrüßung, Suche über alle Aufträge, Hauptknopf."""
+    name = str(user.get("display_name") or user.get("username") or "")
+    today = date.fromisoformat(view["today"])
+    days = ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+    new = ('<a class="button" href="/buero/auftrag/neu">+ Neuer Auftrag</a>' if buero.may_use_clients(user) else "")
+    return ('<div class="ws-head"><div><strong>Guten Tag' + (", " + escape(name) if name else "") + '</strong>'
+            f'<p>{days[today.weekday()]}, {today.strftime("%d.%m.%Y")} · {len(view["open"])} offene Aufträge</p></div>'
+            '<label class="ws-search">Aufträge durchsuchen<input type="search" id="ws-filter" autocomplete="off" '
+            'placeholder="Aktenzeichen, Mandant oder Titel"></label>' + new + '</div>')
+
+
+def _workplace_cards(rows: list[dict], done: dict) -> str:
+    """„Weiterarbeiten“: eine Karte je offenem Auftrag mit den häufigsten nächsten Schritten."""
+    if not rows:
+        return '<p class="ws-empty">Keine offenen Aufträge. Lege oben einen neuen Auftrag an.</p>'
+    cards = []
+    for row in rows:
+        cid = row["case_id"]
+        finished, total = done.get(cid, (0, 0))
+        share = round(100 * finished / total) if total else 0
+        due = (f'<span class="{row["due_state"]}">Abgabe {_when(row["due_on"])}</span>' if row.get("due_on") else "")
+        research = row["status"] in buero.ACTIVE_STATUSES
+        main = (f'<a class="main" href="{_href("/workbench", case_id=cid)}">Weiterarbeiten</a>' if research else
+                f'<a class="main" href="{_href("/buero/auftrag", case_id=cid)}">Auftragsprüfung</a>')
+        acts = main + "".join(f'<a href="{_href(path, case_id=cid)}">{label}</a>' for path, label in (
+            (("/workbench/public-sources", "Recherche"), ("/workbench/intel/web", "Beleg sichern"),
+             ("/workbench/findings", "Befunde"), ("/workbench/report", "Bericht")) if research else ())
+            + (("/buero/auftrag", "Akte"),))
+        search = " ".join(str(row.get(k) or "") for k in ("aktenzeichen", "client_name", "title")).casefold()
+        cards.append(f'<section class="card ws-card" data-search="{_e(search)}"><span class="az">{escape(row["aktenzeichen"])}</span>'
+                     f'<h3>{escape(row["title"])}</h3><div class="ws-meta"><span>{escape(row["client_name"])}</span>{_pill(row["status"])}{due}</div>'
+                     f'<div class="ws-meta"><span>Arbeitsliste {finished}/{total}</span><span>Aufwand {buero.hours(row["totals"]["minutes"])}</span></div>'
+                     f'<div class="ws-bar" role="img" aria-label="Arbeitsliste {share} Prozent erledigt"><span style="width:{share}%"></span></div>'
+                     f'<div class="ws-acts">{acts}</div></section>')
+    return '<div class="ws-cards" id="ws-cards">' + "".join(cards) + '</div>'
+
+
+def _workplace_tools(rows: list[dict]) -> str:
+    """Werkzeuge nach Arbeitsschritt; der gewählte Auftrag gilt für alle Kacheln."""
+    active = [r for r in rows if r["status"] in buero.ACTIVE_STATUSES]
+    if not active:
+        return ('<section class="card ws-tools"><h2>Werkzeuge</h2><p class="muted">Die Werkzeuge stehen bereit, sobald ein Auftrag '
+                'angenommen ist (Auftragsprüfung in der Auftragsakte).</p></section>')
+    first = active[0]["case_id"]
+    options = "".join(f'<option value="{_e(r["case_id"])}">{escape(r["aktenzeichen"])} – {escape(r["title"])[:60]}</option>' for r in active)
+    groups = ""
+    for phase, tools in TOOLS:
+        tiles = "".join(f'<a data-tool="{_e(path)}" href="{_href(path, case_id=first)}">{escape(label)}<small>{escape(hint)}</small></a>'
+                        for path, label, hint in tools)
+        groups += f'<h3>{escape(phase)}</h3><div class="ws-tiles">{tiles}</div>'
+    return ('<section class="card ws-tools"><h2>Werkzeuge</h2><label>Für Auftrag<select id="ws-case">' + options + '</select></label>'
+            + groups + '<p class="muted" style="margin-top:.8rem">Personensuche über viele Plattformen, Handelsregister und '
+            'Sanktionslisten: im Startmenü <strong>PersonOSINT</strong>; Ergebnisse übernehmt ihr in die Akte.</p></section>')
+
+
 def _overview(app, request, user, *, show_all: bool) -> str:
     ctx = app.state.context
     view = buero.dashboard(ctx, user)
@@ -197,6 +306,7 @@ def _overview(app, request, user, *, show_all: bool) -> str:
     if buero._is_admin(user) and (not office["firma"] or office["stundensatz_cent"] == "0"):
         body += ('<p class="warn">Bitte zuerst <a href="/buero/einstellungen">Briefkopf und Stundensatz festlegen</a> – '
                  'sie erscheinen in Leistungsnachweis und Bericht.</p>')
+    body += _workplace_top(request, user, view)
     month_name = date.fromisoformat(view["today"]).strftime("%m/%Y")
     overdue = [d for d in view["deadlines"] if d["overdue"]]
     body += ('<div class="kpi">'
@@ -206,9 +316,6 @@ def _overview(app, request, user, *, show_all: bool) -> str:
              + (f' <span class="overdue">({len(overdue)} überfällig)</span>' if overdue else "") + '</section>'
              f'<section class="card"><span class="stat">{buero.hours(view["month_minutes"])}</span>meine Zeit {month_name}</section>'
              '</div>')
-    if buero.may_use_clients(user):
-        body += '<div class="actions"><a class="button" href="/buero/auftrag/neu">Neuen Auftrag anlegen</a></div>'
-
     attention = []
     for row in view["screening_open"]:
         attention.append(f'<li><a href="{_href("/buero/auftrag", case_id=row["case_id"])}">{escape(row["aktenzeichen"])}</a> '
@@ -240,9 +347,13 @@ def _overview(app, request, user, *, show_all: bool) -> str:
         for job in deletion.open_jobs(app.state.context):
             attention.append(f'<li>{escape(job["aktenzeichen"])} <span class="overdue">Löschung unvollständig</span> – '
                              '<a href="/buero/loeschprotokoll">im Löschprotokoll fortsetzen</a></li>')
-    if attention:
-        body += '<section class="card warn" aria-label="Braucht Aufmerksamkeit"><h2>Braucht Aufmerksamkeit</h2><ul class="attention">' \
-                + "".join(attention) + '</ul></section>'
+    done = checklists.progress(app.state.context, view["mandates"])
+    side = ('<section class="card warn" aria-label="Braucht Aufmerksamkeit"><h2>Braucht Aufmerksamkeit</h2><ul class="attention">'
+            + "".join(attention) + '</ul></section>') if attention else \
+        '<section class="card" aria-label="Braucht Aufmerksamkeit"><h2>Braucht Aufmerksamkeit</h2><p class="ws-done">Nichts offen – alles im Plan.</p></section>'
+    body += ('<div class="ws-grid"><section aria-label="Weiterarbeiten"><h2>Weiterarbeiten</h2>'
+             + _workplace_cards(view["open"], done) + '</section><div>' + side + _workplace_tools(view["open"]) + '</div></div>'
+             '<script src="/buero/arbeitsplatz.js" defer></script>')
 
     rows = view["mandates"] if show_all else view["open"]
     closed = len(view["mandates"]) - len(view["open"])
@@ -251,7 +362,6 @@ def _overview(app, request, user, *, show_all: bool) -> str:
     if rows:
         table = ('<table><thead><tr><th>Aktenzeichen</th><th>Mandant</th><th>Auftrag</th><th>Stand</th><th>Abgabe</th>'
                  '<th>Arbeitsliste</th><th>Aufwand</th><th>Netto</th><th>Budget</th></tr></thead><tbody>')
-        done = checklists.progress(app.state.context, rows)
         for row in rows:
             money = row["totals"]
             due = (f'<span class="{row["due_state"]}">{_when(row["due_on"])}</span>' if row["due_on"] else "–")
@@ -260,7 +370,7 @@ def _overview(app, request, user, *, show_all: bool) -> str:
                       f'<td class="date">{due}</td><td class="num">{done[row["case_id"]][0]}/{done[row["case_id"]][1]}</td>'
                       f'<td class="num">{buero.hours(money["minutes"])}</td>'
                       f'<td class="num">{buero.euro(money["net_cents"])}</td><td class="num">{_share(money["budget_share"])}</td></tr>')
-        body += '<section aria-label="Aufträge"><h2>Aufträge</h2>' + (f'<p>{toggle}</p>' if toggle else '') + _stack_tables(table + '</tbody></table>') + '</section>'
+        body += '<section aria-label="Aufträge"><h2>Alle Aufträge</h2>' + (f'<p>{toggle}</p>' if toggle else '') + _stack_tables(table + '</tbody></table>') + '</section>'
     else:
         body += ('<section class="card"><h2>Aufträge</h2><p>' + ("Noch keine Aufträge." if not view["mandates"] else
                  "Keine offenen Aufträge. " + toggle) + '</p></section>')
@@ -943,10 +1053,14 @@ def attach_buero(app, build: str) -> None:
                     return RedirectResponse("/buero", status_code=303)
             return old_workbench(request, case_id=case_id)
 
+    @app.get("/buero/arbeitsplatz.js")
+    def workplace_js():
+        return Response(WORKPLACE_JS, media_type="text/javascript; charset=utf-8", headers={"Cache-Control": "no-store"})
+
     @app.get("/buero", response_class=HTMLResponse)
     def overview(request: Request, alle: str = ""):
         user = _user(app, request)
-        return render("Büro – Übersicht", _overview(app, request, user, show_all=bool(alle)))
+        return render("Arbeitsplatz", _overview(app, request, user, show_all=bool(alle)))
 
     # ------------------------------------------------ new mandate
     def new_body(request, user, values: dict, error: str = "") -> str:
@@ -1546,8 +1660,8 @@ def attach_buero(app, build: str) -> None:
                           sv.get("sicherung_intervall_tage", "7"), attrs='inputmode="numeric" maxlength="2"')
                  + '</div><p class="muted">Ältere Sicherungen werden beim nächsten Sichern entfernt. Gelöschte Fälle sind erst '
                    'dann auch aus allen Sicherungen verschwunden.</p><button type="submit">Einstellungen speichern</button></form>')
-        body += ('<section class="card"><h2>Wiederherstellen</h2><p>EagleEye schließen, <code>EAGLEEYE_WIEDERHERSTELLEN.bat</code> '
-                 'starten, die <code>.eebak</code>-Datei wählen, das Passwort eingeben und einen Zielordner wählen. Es entsteht ein '
+        body += ('<section class="card"><h2>Wiederherstellen</h2><p>EagleEye schließen, im Startmenü <strong>EagleEye → Werkzeuge → '
+                 'Sicherung wiederherstellen</strong> starten (ZIP-Fassung: <code>EAGLEEYE_WIEDERHERSTELLEN.bat</code>), die <code>.eebak</code>-Datei wählen, das Passwort eingeben und einen Zielordner wählen. Es entsteht ein '
                  'neuer Arbeitsordner; der bisherige bleibt unverändert. Alle Dateien werden dabei gegen die Prüfsummen der '
                  'Sicherung geprüft.</p></section>')
         return body
