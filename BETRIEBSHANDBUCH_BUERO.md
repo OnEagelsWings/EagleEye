@@ -144,6 +144,61 @@ Was das nicht leistet: Ein Zeitstempel belegt den Zeitpunkt der Sicherung, nicht
 Richtigkeit des Inhalts. Ein einfacher (nicht qualifizierter) Zeitstempel unterliegt der
 freien Beweiswürdigung.
 
+#### 3.4.2 EU-Ausschreibungen (TED)
+
+**Recherche → EU-Ausschreibungen (TED)** durchsucht das Amtsblatt der EU für öffentliche Aufträge:
+eine Firma als **Gewinner** von Aufträgen, als **Auftraggeber** oder **überall** im Text, wahlweise
+nur für ein Land (z. B. `DEU`) und einen Zeitraum. Jede Zeile zeigt Datum, Bekanntmachung,
+Auftraggeber, Gewinner und, soweit veröffentlicht, den Wert. **Als Web-Beleg sichern** übernimmt
+die amtliche Bekanntmachung mit WARC-Datei, Zeitstempel und Prüfpaket in die Akte. Erfasst sind
+Aufträge oberhalb der EU-Schwellenwerte; ein Treffer belegt einen veröffentlichten Auftrag,
+keine Zahlung. Jede Suche wird mit Trefferliste in der Akte dokumentiert.
+
+#### 3.4.3 Darknet (Tor)
+
+**Recherche → Darknet (Tor)** – ab Werk ausgeschaltet.
+
+1. **Tor auf dem Rechner:** Tor Browser öffnen (Port 9150) oder den Tor-Dienst installieren (Port 9050).
+   EagleEye nutzt nur diesen lokalen Tor-Zugang, für jeden Fall über eine eigene Tor-Verbindung.
+2. **Einschalten (Büroleitung):** „Einstellungen“ → Port wählen, „eingeschaltet“ anhaken,
+   `DARKNET FREIGEBEN` eintippen. „Verbindung prüfen“ zeigt, ob Tor läuft und ein Onion-Dienst antwortet.
+3. **Suchen:** Suchbegriff eingeben; gesucht wird über Ahmia (eine Tor-Suchmaschine, die bekannte
+   Missbrauchsseiten ausfiltert). Ahmia sieht den Begriff, nicht die IP-Adresse des Büros.
+4. **Quelle vorschlagen:** Onion-Adresse, Name, Art und Begründung. Geprüft wird die Prüfsumme der
+   Adresse (nur gültige v3-Adressen).
+5. **Freigeben oder sperren (Büroleitung):** Abgerufen wird nur von freigegebenen Quellen.
+6. **Seite sichern:** Die Seite wird über Tor als Beleg „Darknet (Tor)“ gespeichert – WARC-Datei,
+   SHA-256, Text; Zeitstempel und Prüfpaket wie bei Web-Belegen. Es werden **nur Textseiten**
+   gesichert: keine Bilder, keine Skripte, keine PDFs, kein Seitenbild.
+
+Die Dienstanweisung steht auf der Seite: nur im angenommenen Auftrag, nur lesen, nichts kaufen
+oder herunterladen, kein Kontakt. Bei Darstellungen von Kindesmissbrauch sofort abbrechen, nichts
+sichern, Büroleitung informieren, Meldung an Polizei bzw. jugendschutz.net.
+
+#### 3.4.4 Personenrecherche in der Tiefe (PersonOSINT)
+
+Die Personenrecherche läuft im Startmenü unter **PersonOSINT**; Ergebnisse übernehmt ihr in die
+Fallakte. Seit dieser Version gibt es dort zusätzlich:
+
+| Quelle | Was sie liefert | Grenzen |
+|---|---|---|
+| **Benutzernamen-Suche (viele Plattformen)** | Auf welchen von gut 700 Plattformen ein Benutzername vergeben ist (Foren, soziale Netzwerke, Spiele, Technik, Kleinanzeigen) | Gleicher Name heißt nicht gleiche Person. Die Statuszeile nennt, wie viele Plattformen nicht prüfbar waren (Sperre, Captcha) – „nicht prüfbar“ heißt nie „kein Konto“. Plattformen, deren Mitgliedschaft Gesundheit, Religion oder Sexualleben verrät (Art. 9 DSGVO), sind ausgeschlossen. |
+| **Presse Deutschland (Google News, Bing News)** | Presseberichte, in denen der genaue Name oder die Firma vorkommt | Nur Überschrift und Anriss; den Artikel selbst als Web-Beleg sichern. |
+| **Handelsregister** | Zu einer **Firma**: Registergericht, Registernummer, Sitz, Status | Nur einzeln (bei der Firma „Suchen“), höchstens 15 Suchen je Stunde – das Portal erlaubt 60 Abrufe je Stunde. Personensuche bietet das Portal nicht: Firma suchen, Auszug (AD) im Portal öffnen. |
+| **Sanktionslisten UN, USA (OFAC), EU** | Abgleich mit den amtlichen Listen, mit Aliasnamen und Geburtsdatum | Einmal laden unter **Verwaltung → Quellen & Daten** (Knopf „Herunterladen“); danach wird lokal gesucht, nichts verlässt den Rechner. Namensgleichheit ist kein Treffer. Lädt die EU-Liste nicht, die Datei nach kostenloser EU-Anmeldung herunterladen und hochladen. |
+| **Websuche über Brave** | Führt die Suchanfragen der Tiefenrecherche aus | Eigener Schlüssel nötig (kostenloses Monatsguthaben, Kreditkarte zur Bestätigung): api-dashboard.search.brave.com → Schlüssel unter **Quellen & Daten** eintragen. Wird nur genutzt, wenn keine eigene SearXNG-Instanz eingetragen ist. |
+| **UK Companies House** | Funktionen von Personen in britischen Firmen | Kostenloser Schlüssel: developer.company-information.service.gov.uk → „Create an application“ → REST-Schlüssel unter **Quellen & Daten**. |
+
+**Folgesuchen gesammelt freigeben.** Aus bestätigten Treffern entstehen Vorschläge (neuer
+Benutzername, Firma, Domain …). Neben der einzelnen Freigabe gibt es **Alle freigeben & suchen**:
+höchstens 10 Vorschläge je Klick, das Handelsregister nie dabei, die Freigabe steht im Protokoll.
+Die Tiefenrecherche verfolgt starke neue Spuren – jetzt auch Firmen – selbständig bis zur
+eingestellten Tiefe.
+
+**Geführte Recherchewege** (Links, nichts wird automatisch abgefragt): Insolvenzbekanntmachungen
+(Name mit Sitz oder Wohnort; Einträge werden nach sechs Monaten gelöscht), Unternehmensregister
+und Bundesanzeiger.
+
 ### 3.5 Zeit, Auslagen, Wiedervorlagen
 In der Auftragsakte:
 

@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from http.cookiejar import CookieJar
 from typing import Any, Callable, Iterable
 from urllib.parse import quote, quote_plus, urlencode, urlsplit
 
@@ -74,6 +75,64 @@ class Http:
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise SourceError(f"Quelle nicht erreichbar: {getattr(exc, 'reason', exc)}") from exc
 
+    def session(self) -> "HttpSession":
+        """Sitzung mit Cookies und Formular-POST (Register mit Sitzungsformularen) über denselben Netzausgang."""
+        from .opsec import build_opener
+
+        opener = build_opener(self.profile)
+        opener.add_handler(urllib.request.HTTPCookieProcessor(CookieJar()))
+        return HttpSession(opener, self.timeout, self.user_agent)
+
+
+class HttpSession:
+    """Eine Browsersitzung im Kleinen: Cookies bleiben erhalten, Formulare werden per POST gesendet."""
+
+    def __init__(self, opener: Any, timeout: float, user_agent: str):
+        self._opener, self.timeout, self.user_agent = opener, timeout, user_agent
+
+    def _send(self, req: urllib.request.Request) -> HttpResponse:
+        try:
+            with self._opener.open(req, timeout=self.timeout) as resp:  # noqa: S310 - Allowlist pro Quelle
+                return HttpResponse(resp.status, resp.read(3_000_000), resp.geturl(), headers=[(str(k), str(v)) for k, v in resp.getheaders()])
+        except urllib.error.HTTPError as exc:
+            return HttpResponse(exc.code, exc.read(200_000) if exc.fp else b"", req.full_url)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise SourceError(f"Quelle nicht erreichbar: {getattr(exc, 'reason', exc)}") from exc
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
+        sent = {"User-Agent": self.user_agent, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", **(headers or {})}
+        return self._send(urllib.request.Request(url, headers=sent))
+
+    def post(self, url: str, fields: list[tuple[str, str]], headers: dict[str, str] | None = None) -> HttpResponse:
+        sent = {"User-Agent": self.user_agent, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+                "Content-Type": "application/x-www-form-urlencoded", **(headers or {})}
+        return self._send(urllib.request.Request(url, data=urlencode(fields).encode("utf-8"), headers=sent, method="POST"))
+
+
+class _RecordingSession:
+    def __init__(self, inner: Any, record: Any, source_key: str, egress: str):
+        self.inner, self.record, self.source_key, self.egress = inner, record, source_key, egress
+
+    def _logged(self, call: Callable[[], HttpResponse], url: str, method: str) -> HttpResponse:
+        status = 0
+        try:
+            resp = call()
+            status = resp.status
+            return resp
+        except SourceError:
+            status = -1
+            raise
+        finally:
+            parts = urlsplit(url)
+            self.record({"source": self.source_key, "host": parts.hostname or "", "path": f"{method} {parts.path}"[:200],
+                         "query": parts.query[:300], "status": status, "egress": self.egress})
+
+    def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
+        return self._logged(lambda: self.inner.get(url, headers), url, "GET")
+
+    def post(self, url: str, fields: list[tuple[str, str]], headers: dict[str, str] | None = None) -> HttpResponse:
+        return self._logged(lambda: self.inner.post(url, fields, headers), url, "POST")
+
 
 class RecordingHttp:
     """Hüllt einen HTTP-Client ein und meldet jede Außenabfrage an das Außenkontakt-Protokoll."""
@@ -84,6 +143,9 @@ class RecordingHttp:
 
     def for_source(self, key: str) -> "RecordingHttp":
         return RecordingHttp(self.inner, self.record, key, self.egress, self.keys)
+
+    def session(self) -> _RecordingSession:
+        return _RecordingSession(self.inner.session(), self.record, self.source_key, self.egress)
 
     def get(self, url: str, headers: dict[str, str] | None = None) -> HttpResponse:
         status = 0
@@ -401,9 +463,64 @@ def _username_presence(src: Source, kind: str, value: str, http: Http) -> list[d
         return [r for r in pool.map(probe, USERNAME_PLATFORMS) if r]
 
 
+
+class Results(list):
+    """Trefferliste mit Zusatzhinweis für die Statuszeile der Suche (z. B. „12 Plattformen nicht prüfbar“)."""
+
+    note: str = ""
+
+
+#: Browser-übliche Annahme-Kopfzeilen für Profilseiten (gleich wie bei der Kalibrierung)
+SWEEP_HEADERS = {"Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"}
+
+
+def _sweep_sites() -> list[dict[str, Any]]:
+    """Kalibrierte Plattformen ohne die, die der genauere Benutzernamen-Check (Schnittstellen) schon abdeckt."""
+    from . import usernames
+
+    covered = {(urlsplit(p["profile"].replace("{u}", "x")).hostname or "").removeprefix("www.") for p in USERNAME_PLATFORMS}
+    return [s for s in usernames.sites()
+            if (urlsplit(s["url"].replace("{u}", "x")).hostname or "").removeprefix("www.") not in covered]
+
+
+def _username_sweep(src: Source, kind: str, value: str, http: Http) -> list[dict]:
+    from . import usernames
+
+    def get(url: str, headers: dict[str, str]) -> HttpResponse:
+        return src.get(http, url, {**SWEEP_HEADERS, **headers})
+
+    try:
+        res = usernames.sweep(value, get, _sweep_sites())
+    except ValueError as exc:
+        raise SourceError(str(exc)) from exc
+    count = res["count"]
+    total = res["checked"] - count[usernames.SKIPPED]
+    if not res["found"] and total and count[usernames.UNKNOWN] > total / 2:
+        raise SourceError(f"Keine verlässliche Aussage: {count[usernames.UNKNOWN]} von {total} Plattformen nicht prüfbar "
+                          "(Sperren, Captchas oder Netzausgang) – später oder über einen anderen Netzausgang wiederholen")
+    meta = usernames.catalog()
+    out = Results()
+    for row in res["found"]:
+        out.append({"title": f"{row['name']}: Konto „{res['user']}“ vorhanden", "url": row["url"],
+                    "snippet": f"Auf {row['name']} antwortet die Profilseite für „{res['user']}“ wie bei einem bestehenden Konto "
+                               f"(Prüfregel kalibriert am {meta.get('calibrated', '?')}). Gleicher Name heißt nicht gleiche Person.",
+                    "category": "Konto", "data": {"plattform": row["name"], "benutzername": res["user"],
+                                                 "plattform_kategorien": ", ".join(row["tags"][:6])}})
+    out.note = (f"{total} Plattformen geprüft: {count[usernames.FOUND]} gefunden, {count[usernames.ABSENT]} ohne Konto, "
+                f"{count[usernames.UNKNOWN]} nicht prüfbar")
+    return out
+
+
 SOURCES: list[Source] = [
     Source("username_presence", "Benutzernamen-Check (13 Plattformen)", "Prüft, auf welchen Plattformen ein Benutzername existiert.",
            ("username",), USERNAME_HOSTS, "Konto", 1.0, "Online-Präsenz", _username_presence, test_query=("username", "github")),
+    Source("username_sweep", "Benutzernamen-Suche (viele Plattformen)",
+           "Prüft einen Benutzernamen auf mehreren hundert kalibrierten Plattformen (Foren, soziale Netzwerke, Spiele, Technik, "
+           "Kleinanzeigen). Plattformdaten: Maigret (MIT), auf Zuverlässigkeit geprüft; ohne Plattformen, deren Mitgliedschaft "
+           "Gesundheit, Religion oder Sexualleben verrät.",
+           ("username",), (), "Konto", 0.8, "Online-Präsenz", _username_sweep, rate_per_min=0,
+           license="Nur Existenzprüfung öffentlicher Profilseiten; Plattformliste aus Maigret (MIT-Lizenz).",
+           docs="https://github.com/soxoj/maigret", test_query=("username", "github")),
     Source("github", "GitHub", "Öffentliche Profile (Benutzername oder vollständiger Name).", ("username", "name"),
            ("api.github.com",), "Konto", 1.0, "Online-Präsenz", _github),
     Source("gitlab", "GitLab", "Öffentliche Profile nach Benutzername.", ("username",), ("gitlab.com",), "Konto", 1.0, "Online-Präsenz", _gitlab, test_query=("username", "gitlab-bot")),
@@ -485,7 +602,13 @@ def research_links(subject: dict[str, Any], identifiers: Iterable[dict[str, Any]
     if parts:
         add("Verzeichnisse & Register", "Das Telefonbuch", "https://www.dastelefonbuch.de/Personen/" + quote(name) + ("/" + quote(locs[0]) if locs else ""))
         add("Verzeichnisse & Register", "North Data (Firmenbeteiligungen)", "https://www.northdata.de/" + quote(name))
-        add("Verzeichnisse & Register", "Handelsregister (Personensuche)", "https://www.handelsregister.de/rp_web/normalesuche.xhtml")
+        add("Verzeichnisse & Register", "Handelsregister (Firmensuche)", "https://www.handelsregister.de/rp_web/erweitertesuche.xhtml",
+            "Das Portal sucht nur nach Firmen; für Funktionen einer Person die Firma suchen und den Auszug (AD) öffnen")
+        add("Verzeichnisse & Register", "Insolvenzbekanntmachungen (amtlich)", "https://neu.insolvenzbekanntmachungen.de/ap/suche.jsf",
+            "Nur geführt: Name + Sitz/Wohnort oder Insolvenzgericht eingeben. Veröffentlichungen werden nach 6 Monaten gelöscht; "
+            "keine automatische Abfrage (Nutzungsbedingungen)")
+        add("Verzeichnisse & Register", "Unternehmensregister / Bundesanzeiger", "https://www.unternehmensregister.de/de/suche",
+            "Jahresabschlüsse und Bekanntmachungen zu Firmen")
         add("Verzeichnisse & Register", "Traueranzeigen / Todesanzeigen", g + quote_plus(q + " (traueranzeige OR todesanzeige OR trauer.de)"))
     if missing:
         add("Vermisstenfälle", "BKA-Fahndung (Vermisste)", "https://www.bka.de/DE/IhreSicherheit/Fahndungen/Personen/personen_node.html")
@@ -534,5 +657,13 @@ def research_links(subject: dict[str, Any], identifiers: Iterable[dict[str, Any]
 
 # Verlässlichkeit der Basisquellen nach Admiralty-Code (A = amtlich … F = nicht beurteilbar)
 for _src, _rel in {"interpol_yellow": "A", "wayback": "B", "openalex": "B", "orcid": "B", "wikidata": "C", "nominatim": "B",
-                   "gravatar": "C", "github": "C", "gitlab": "C", "bluesky": "C", "mastodon": "C", "username_presence": "D"}.items():
+                   "gravatar": "C", "github": "C", "gitlab": "C", "bluesky": "C", "mastodon": "C", "username_presence": "D",
+                   "username_sweep": "D"}.items():
     SOURCE_MAP[_src].reliability = _rel
+
+try:  # Hostliste der Benutzernamen-Suche aus der kalibrierten Plattformliste (fehlt die Datei, bleibt die Quelle ohne Hosts)
+    from .usernames import hosts as _sweep_hosts
+
+    SOURCE_MAP["username_sweep"].hosts = _sweep_hosts(_sweep_sites())
+except (OSError, ValueError, KeyError):
+    pass

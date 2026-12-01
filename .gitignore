@@ -24,6 +24,7 @@ venv/
 !.env.example
 logs/
 data/
+!PersonOSINT/personosint/data/
 *.db
 *.sqlite
 *.sqlite3

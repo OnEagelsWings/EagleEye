@@ -43,11 +43,14 @@ SOURCE_EXPOSURE = {
     "rdap": "passiv", "opensanctions": "passiv",
     "lokal_opensanctions": "lokal", "lokal_icij": "lokal", "lokal_eigene_liste": "lokal",
     "github": "plattform", "gitlab": "plattform", "bluesky": "plattform", "mastodon": "plattform", "username_presence": "plattform",
+    "username_sweep": "plattform",
     # Version 1.6: Register, Normdaten, Presse und Fahndungslisten fragen Dritte ab (passiv); Konto-Plattformen sehen den Benutzernamen
     "lobid_gnd": "passiv", "abgeordnetenwatch": "passiv", "wikipedia": "passiv", "fr_entreprises": "passiv", "icij_online": "passiv",
     "interpol_red": "passiv", "fbi_wanted": "passiv", "gdelt_news": "passiv", "crossref": "passiv", "dblp": "passiv",
     "keybase": "plattform", "codeberg": "plattform", "dockerhub": "plattform",
     "fbi_missing": "passiv", "gdelt_missing": "passiv", "websuche": "passiv",
+    # Tiefenpaket: Presse, Handelsregister und Brave sehen nur den Suchbegriff
+    "google_news": "passiv", "bing_news": "passiv", "handelsregister": "passiv", "brave_search": "passiv",
 }
 
 #: Exposition manueller Recherchelinks (nach Gruppe bzw. Schlüsselwort im Linktext)
@@ -55,7 +58,7 @@ LINK_EXPOSURE_RULES: list[tuple[str, str, str]] = [
     (r"LinkedIn|XING", "sichtbar", "Profilbesuche sind für die Person sichtbar, wenn Sie eingeloggt sind – nur ausgeloggt bzw. im Recherche-Browser öffnen."),
     (r"Facebook", "sichtbar", "Erfordert meist Login – niemals mit persönlichem Konto suchen."),
     (r"Instagram @|TikTok @|X @|Snapchat", "plattform", "Direkter Profilaufruf; ohne Login öffnen, Plattform protokolliert die Anfrage."),
-    (r"Telefonbuch|Örtliche|North Data|Handelsregister", "passiv", ""),
+    (r"Telefonbuch|Örtliche|North Data|Handelsregister|Insolvenz|Unternehmensregister", "passiv", ""),
     (r"Datenleck|HIBP", "passiv", "Nur mit Einwilligung bzw. Rechtsgrundlage nutzen."),
     (r"Google Lens|Bing Visual|Yandex|TinEye", "plattform", "Hochgeladene Bilder verbleiben beim Anbieter – keine Fotos von Quellen/Hinweisgebenden hochladen."),
 ]

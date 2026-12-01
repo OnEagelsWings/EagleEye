@@ -40,4 +40,4 @@ version = {attr = "personosint.__version__"}
 include = ["personosint*"]
 
 [tool.setuptools.package-data]
-personosint = ["static/*", "static/vendor/**/*"]
+personosint = ["static/*", "static/vendor/**/*", "data/*"]

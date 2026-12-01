@@ -30,6 +30,13 @@
 > französisches Firmenregister, ICIJ online, INTERPOL-Fahndung, FBI, Presse über GDELT, Crossref, DBLP, Keybase, Codeberg, Docker Hub) –
 > jetzt 37 Quellen. **„Alle Quellen prüfen“** zeigt mit einem Klick, welche Quellen auf diesem Rechner wirklich antworten
 > (`QUELLEN_PRUEFEN.bat`). **Serverbetrieb unter Windows** mit `START_PERSONOSINT_SERVER.bat`. Übersicht: [docs/QUELLEN.md](docs/QUELLEN.md).
+>
+> **Neu – Tiefenpakete:** **Benutzernamen-Suche über gut 700 kalibrierte Plattformen** (Plattformdaten aus Maigret, MIT;
+> nur Plattformen, die ein bekanntes Konto finden und zwei freie Namen nicht; ohne Art.-9-Plattformen), **Presse Deutschland**
+> (Google News, Bing News), **Handelsregister** (Firmensuche im Registerportal, höchstens 15 Suchen je Stunde, nur einzeln),
+> amtliche **Sanktionslisten UN, OFAC, EU** als lokale Bestände, **Brave Search** als Websuche der Tiefenrecherche,
+> **Folgesuchen gesammelt freigeben**, Abzug bei häufigen Namen in der Trefferbewertung. Plattformliste neu kalibrieren:
+> `python tools/username_sites.py calibrate|build|verify` (siehe GitHub-Lauf „Live-Recherche-Probe“).
 
 EagleEye PersonOSINT ist eine lokale OSINT-Plattform, die auf den Grundsätzen von EagleEye Build 380 aufbaut
 (nur öffentliche Quellen, menschliche Prüfung, Zweckbindung, Protokollierung). Sie wurde als schlankes,
@@ -84,6 +91,9 @@ Die Übersicht zeigt jederzeit den **nächsten sinnvollen Schritt** und den Fort
 | Quelle | Eingabe | Zweck |
 |---|---|---|
 | Benutzernamen-Check | Benutzername | GitHub, GitLab, Codeberg, Reddit, Keybase, Hacker News, Chess.com, Lichess, Docker Hub, dev.to, PyPI, Telegram, Bluesky |
+| Benutzernamen-Suche (viele Plattformen) | Benutzername | gut 700 kalibrierte Plattformen; Ergebnis „gefunden“, „kein Konto“ oder „nicht prüfbar“ |
+| Presse Deutschland (Google News, Bing News) | Name / Firma | Presseberichte mit dem genauen Namen |
+| Handelsregister | Firma | Registergericht, Registernummer, Sitz, Status (höchstens 15 Suchen je Stunde) |
 | GitHub, GitLab | Benutzername / Name | Profile inkl. Ort, Arbeitgeber, Webseite |
 | Bluesky, Mastodon | Name / Benutzername | Soziale Profile |
 | Gravatar | E-Mail | Profil und verknüpfte Konten hinter einer E-Mail |
@@ -217,7 +227,8 @@ Quellen ──► Treffer ──► Aussagen (Subjekt – Prädikat – Objekt, 
 | Domains & Technik | **crt.sh** (Subdomains, Zertifikate einer E-Mail), **RDAP** (Registrierung, Registrar, Nameserver) | – |
 | Risiko & Compliance | **OpenSanctions** (online), INTERPOL Yellow Notices | OpenSanctions: Lizenz |
 | Online-Präsenz | Benutzernamen-Check (13 Plattformen), GitHub, GitLab, Bluesky, Mastodon, Gravatar | – |
-| **Lokale Referenzdaten** | **OpenSanctions-Gesamtdaten**, **ICIJ Offshore Leaks**, **eigene Listen (CSV)** – Abfragen verlassen den Server nicht | – |
+| Websuche | **Brave Search API** (führt die Dorks der Tiefenrecherche aus, wenn keine SearXNG-Instanz eingetragen ist) | Brave: kostenloses Monatsguthaben |
+| **Lokale Referenzdaten** | **OpenSanctions-Gesamtdaten**, **ICIJ Offshore Leaks**, **amtliche Sanktionslisten UN / OFAC / EU**, **eigene Listen (CSV)** – Abfragen verlassen den Server nicht | – |
 
 * Jede Quelle trägt Lizenz, Kosten, Verlässlichkeit (Admiralty A–F) und Exposition; **Testen** prüft sie über den Standard-Netzausgang.
 * API-Schlüssel werden verschlüsselt gespeichert. Abfragen werden je Quelle gedrosselt (Limits, Unauffälligkeit).

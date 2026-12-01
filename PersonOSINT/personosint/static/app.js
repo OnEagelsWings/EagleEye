@@ -704,8 +704,8 @@
               const lvBlocked = state.meta.exposure[expo].rank > lvl.max_exposure;
               const hasKind = s.kinds.some((k) => kinds.has(k));
               const ok = hasKind && !lvBlocked && !s.unavailable;
-              const why = lvBlocked ? `durch OPSEC-Stufe ${lvl.key} gesperrt` : s.unavailable ? s.unavailable : !hasKind ? "benötigt: " + s.kind_labels.join(" oder ") : s.description;
-              return `<label class="check ${ok ? "" : "src-disabled"}" title="${esc(s.description + " · Lizenz: " + s.license)}"><input type="checkbox" name="src" value="${s.key}" ${ok ? "checked" : "disabled"}>
+              const why = lvBlocked ? `durch OPSEC-Stufe ${lvl.key} gesperrt` : s.unavailable ? s.unavailable : !hasKind ? "benötigt: " + s.kind_labels.join(" oder ") : s.manual_only ? "nur einzeln: bei Bedarf selbst anhaken – " + s.description : s.description;
+              return `<label class="check ${ok ? "" : "src-disabled"}" title="${esc(s.description + " · Lizenz: " + s.license)}"><input type="checkbox" name="src" value="${s.key}" ${s.manual_only ? "data-manual" : ""} ${ok ? (s.manual_only ? "" : "checked") : "disabled"}>
                 <span>${esc(s.label)} ${expoBadge(expo)} ${relBadge(s.reliability)}${s.requires_key && !s.key_set && s.key_optional ? ' <span class="badge b-amber" title="ohne Schlüssel stark begrenzt">eingeschränkt</span>' : ""}<br><span class="small muted">${esc(why)}</span></span></label>`; }).join("")}</div>`).join("")}
             <button class="btn btn-primary btn-lg" id="s-run" style="width:100%;justify-content:center;margin-top:.8rem" ${person ? "" : "disabled"}>🔎 Suche starten</button>
           </div>
@@ -730,13 +730,13 @@
       </div>`;
     const sp = $("#s-person");
     if (sp) sp.onchange = () => { state.searchEntity = Number(sp.value); renderCase(); };
-    $("#s-all").onclick = () => $$("input[name=src]:not(:disabled)", el).forEach((c) => (c.checked = true));
+    $("#s-all").onclick = () => $$("input[name=src]:not(:disabled):not([data-manual])", el).forEach((c) => (c.checked = true));
     $("#s-none").onclick = () => $$("input[name=src]", el).forEach((c) => (c.checked = false));
     $("#s-run").onclick = async (ev) => {
       const sources = $$("input[name=src]:checked", el).map((c) => c.value);
       if (!sources.length) return toast("Bitte mindestens eine Quelle wählen.", "err");
       const b = ev.currentTarget;
-      b.disabled = true; b.innerHTML = '<span class="spinner"></span> Suche läuft … (bis zu 30 s)';
+      b.disabled = true; b.innerHTML = '<span class="spinner"></span> Suche läuft … (mit der Benutzernamen-Suche bis zu 2 Minuten)';
       try {
         state.lastSearch = await api("POST", `/api/cases/${ov.case.id}/search`, { entity_id: state.searchEntity, sources });
         toast(`${state.lastSearch.new_findings} neue Treffer`, "ok");
@@ -804,8 +804,8 @@
     try { pv = await api("GET", `/api/cases/${ov.case.id}/entities/${person.id}/pivots`); } catch (_) { box.classList.add("hidden"); return; }
     const canWrite = ov.permissions.includes("write");
     box.classList.remove("hidden");
-    box.innerHTML = `<div class="card-head"><h3>🧭 Folgesuchen (${pv.items.length})</h3></div>
-      <p class="small muted" style="margin:0 0 .4rem">Neue Kennungen aus <b>bestätigten</b> Treffern. Nichts wird automatisch abgefragt – Sie geben jede Folgesuche frei. Höchstens ${pv.max_depth} Stufen vom Ausgangspunkt.</p>
+    box.innerHTML = `<div class="card-head"><h3>🧭 Folgesuchen (${pv.items.length})</h3>${canWrite && pv.items.length > 1 ? '<button class="btn btn-sm btn-primary" id="p-runall" title="Gibt alle offenen Vorschläge mit ihren nutzbaren Quellen frei (höchstens 10 je Klick; das Handelsregister nur einzeln).">🔎 Alle freigeben & suchen</button>' : ""}</div>
+      <p class="small muted" style="margin:0 0 .4rem">Neue Kennungen aus <b>bestätigten</b> Treffern. Nichts wird ohne Freigabe abgefragt – einzeln oder gesammelt („Alle freigeben“). Höchstens ${pv.max_depth} Stufen vom Ausgangspunkt.</p>
       ${pv.items.map((it, i) => `<div class="pivot" data-pi="${i}">
         <div><span class="badge b-blue">${esc(it.kind_label)}</span> <b>${esc(it.value)}</b> <span class="badge b-grey" title="Entfernung vom Ausgangspunkt der Recherche">Stufe ${it.depth}</span></div>
         <div class="small muted">aus: ${esc(it.origin.label)} (${esc(it.origin.source)})</div>
@@ -832,6 +832,17 @@
     });
     const rs = $("#p-restore", box);
     if (rs) rs.onclick = async (e) => { e.preventDefault(); await guard(() => api("POST", `/api/cases/${ov.case.id}/entities/${person.id}/pivots/restore`)); renderPivots(ov, person); };
+    const all = $("#p-runall", box);
+    if (all) all.onclick = async () => {
+      all.disabled = true; all.innerHTML = '<span class="spinner"></span> suche …';
+      try {
+        const r = await api("POST", `/api/cases/${ov.case.id}/entities/${person.id}/pivots/run-all`);
+        state.findingFilter = "neu";
+        const ok = r.executed.filter((x) => x.ok).length;
+        toast(`${ok} Folgesuchen ausgeführt, ${r.new_findings} neue Treffer` + (r.remaining ? ` – ${r.remaining} weitere offen` : ""), "ok");
+      } catch (e) { toast(e.message, "err"); }
+      renderCase();
+    };
   }
 
   async function showChain(caseId, findingId) {

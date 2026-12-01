@@ -32,7 +32,7 @@ from .policy import canonicalize_public_url
 BRIDGED = (
     "username_presence", "gravatar", "interpol_yellow", "nominatim", "crtsh",
     "wikipedia", "fr_entreprises", "icij_online", "interpol_red", "fbi_wanted", "keybase", "codeberg", "dockerhub",
-    "fbi_missing", "gdelt_missing",
+    "fbi_missing", "gdelt_missing", "google_news", "bing_news",
 )
 #: Bewusst nicht übernommen – mit Grund (wird in der Oberfläche und im Bericht angezeigt)
 EXCLUDED = {
@@ -55,6 +55,9 @@ EXCLUDED = {
     "opencorporates": "API verlangt einen Zugangsschlüssel, kommerzielle Nutzung nur mit Lizenz",
     "companies_house": "braucht einen Zugangsschlüssel; der EagleEye-Motor lässt keine Zugangsdaten zu",
     "opensanctions": "braucht einen Zugangsschlüssel; der EagleEye-Motor lässt keine Zugangsdaten zu",
+    "username_sweep": "mehrere hundert Abrufe je Suche (der Motor erlaubt 25) – läuft in PersonOSINT, Übernahme in die Fallakte",
+    "handelsregister": "Sitzungsformular mit POST und höchstens 60 Abrufe je Stunde – in PersonOSINT einzeln, hier als Rechercheweg",
+    "brave_search": "braucht einen Zugangsschlüssel; der EagleEye-Motor lässt keine Zugangsdaten zu",
 }
 #: Eingabearten, die in der Suchanfrage als Präfix angegeben werden können („benutzername: maxmuster“)
 KIND_PREFIX = {"name": "name", "benutzername": "username", "username": "username", "email": "email", "e-mail": "email",
@@ -63,7 +66,7 @@ KIND_PREFIX = {"name": "name", "benutzername": "username", "username": "username
 KIND_LABEL = {"name": "Name", "username": "Benutzername", "email": "E-Mail", "domain": "Domain", "url": "Webadresse",
               "location": "Ort", "employer": "Firma"}
 EXPOSURE = {"username_presence": "plattform", "keybase": "plattform", "codeberg": "plattform", "dockerhub": "plattform",
-            "gravatar": "passiv"}
+            "gravatar": "passiv", "google_news": "passiv", "bing_news": "passiv"}
 
 
 def _personosint():
@@ -82,11 +85,12 @@ def _personosint():
     from personosint import sources as po_sources
     from personosint.connectors import ONLINE_SOURCES
     from personosint.connectors2 import MORE_SOURCES
+    from personosint.connectors3 import DEEP_SOURCES
     from personosint.facts import predicate_label
 
     # Ratenbegrenzung übernimmt der EagleEye-Motor; die eigene Wartezeit von PersonOSINT würde nur doppelt bremsen.
     po_sources.THROTTLE_ENABLED = False
-    return po_sources, {s.key: s for s in list(po_sources.SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES)}, predicate_label
+    return po_sources, {s.key: s for s in list(po_sources.SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES) + list(DEEP_SOURCES)}, predicate_label
 
 
 class _PlanHttp:

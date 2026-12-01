@@ -23,6 +23,8 @@ from .opsec import DIRECT, EXPOSURE, LEVELS, SOURCE_EXPOSURE, EgressProfile, Ops
 from . import analysis
 from .connectors import ONLINE_SOURCES
 from .connectors2 import MORE_SOURCES
+from .connectors3 import DEEP_SOURCES
+from .pivot import MANUAL_ONLY
 from .facts import GRAPH_TYPES, PREDICATES, norm_key, predicate_label
 from .refdata import DATASETS, RefData
 from .sources import SOURCES, Http, RecordingHttp, Source, SourceError, geocode, research_links
@@ -282,7 +284,7 @@ class Platform:
         from .deepsearch import websearch_source
 
         web = websearch_source(self.websearch_config())
-        return apply_manifest(list(SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES) + local + ([web] if web else []))
+        return apply_manifest(list(SOURCES) + list(ONLINE_SOURCES) + list(MORE_SOURCES) + list(DEEP_SOURCES) + local + ([web] if web else []))
 
     # ------------------------------------------------------------------ Tarnung: neue Tor-Identität je Suche
     def tor_control_config(self, reveal: bool = False) -> dict[str, Any]:
@@ -1098,13 +1100,14 @@ class Platform:
                  "unavailable": self.source_unavailable(s, keys), "license": s.license, "cost": s.cost,
                  "reliability": s.reliability, "docs": s.docs, "key_help": s.key_help,
                  "produces": list(s.produces), "produces_labels": [IDENTIFIER_KINDS.get(k, k) for k in s.produces],
-                 "health": health.get(s.key)} for s in self.all_sources()]
+                 "health": health.get(s.key), "manual_only": s.key in MANUAL_ONLY} for s in self.all_sources()]
 
     def plan_search(self, case_id: int, entity_id: int, source_keys: list[str] | None = None,
                     only: tuple[str, str] | None = None) -> list[tuple[str, str, str]]:
         idents = self.db.all("SELECT * FROM identifiers WHERE entity_id = ? AND case_id = ?", (entity_id, case_id))
         smap = self.source_map()
-        keys = source_keys or list(smap)
+        # ohne ausdrückliche Auswahl nie die Quellen, die nur einzeln laufen dürfen (Handelsregister)
+        keys = source_keys or [k for k in smap if k not in MANUAL_ONLY]
         plan: list[tuple[str, str, str]] = []
         for key in keys:
             src = smap.get(key)
@@ -1171,7 +1174,7 @@ class Platform:
                 try:
                     res = fut.result()
                     candidates.extend(res)
-                    status.append({"source": smap[k].label, "query": v, "ok": True, "count": len(res), "message": ""})
+                    status.append({"source": smap[k].label, "query": v, "ok": True, "count": len(res), "message": getattr(res, "note", "")})
                 except SourceError as exc:
                     status.append({"source": smap[k].label, "query": v, "ok": False, "count": 0, "message": str(exc)})
                 except Exception as exc:  # noqa: BLE001 - eine defekte Quelle darf die Suche nicht abbrechen
