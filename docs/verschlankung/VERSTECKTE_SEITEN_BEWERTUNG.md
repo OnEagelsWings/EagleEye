@@ -33,3 +33,7 @@ historischen Programmschichten jeweils neu definiert; die oberste Schicht nimmt 
 Sicherungsseite (16) ist auch im Quelltext gelöscht, ebenso `EAGLEEYE_SICHERUNG.bat`. Dienste, die spätere Bausteine
 mitbenutzen (z. B. der Fallablauf aus Build 374 für Dossier und Prüfungen), bleiben bis zum Entfernen der historischen
 Schichten. Das Windows-Setup hat dafür einen eigenen Eintrag **Werkzeuge → Sicherung wiederherstellen** bekommen.
+
+**Nachtrag:** Auch die alten Seiten 5 (Procurement/Public Money, Build 367) und 8 (Controlled Tor Gateway, Build 370) sind
+entfernt. Ihre Aufgabe übernehmen die Module EU-Ausschreibungen (TED) und Darknet (Tor), die eigene Einstellungen und Abfragen haben.
+Von den ursprünglich 17 versteckten Seiten bleibt nur die Belegprüfung (15), die wieder im Menü steht.

@@ -1,5 +1,7 @@
 """Stillgelegte Seiten und Schnittstellen (Bewertung: docs/verschlankung/VERSTECKTE_SEITEN_BEWERTUNG.md).
 
+Alle 16 alten Seiten: die 14 bewerteten und die zwei, deren Aufgabe neue Module übernommen haben (5 → TED, 8 → Darknet).
+
 Die alten Seiten aus Build 364 bis 378 waren nur per direkter Adresse erreichbar und werden im Büro nicht
 gebraucht; jede hat einen Nachfolger im Menü. Sie stecken in historischen Programmschichten, die aufeinander
 aufbauen (dieselbe Adresse ist dort teils mehrfach neu definiert). Damit keine dieser Schichten sie wieder
@@ -31,12 +33,18 @@ RETIRED: tuple[tuple[str, str, str], ...] = (
     # 4 Corporate Live Data (366)
     ("4", "GET", C + "/corporate"), ("4", "GET", "/api/build366/corporate/connectors"), ("4", "POST", A + "/corporate/prepare"),
     ("4", "POST", A + "/corporate/{source_id}/enqueue"), ("4", "GET", A + "/corporate/receipts"), ("4", "GET", A + "/corporate/summary"),
+    # 5 Procurement / Public Money (367) – ersetzt durch EU-Ausschreibungen (TED) im Menü
+    ("5", "GET", C + "/public-money"), ("5", "GET", "/api/build367/public-money/connectors"), ("5", "POST", A + "/public-money/prepare"),
+    ("5", "POST", A + "/public-money/{source_id}/enqueue"), ("5", "GET", A + "/public-money/receipts"), ("5", "GET", A + "/public-money/summary"),
     # 6 Reference Intelligence (368)
     ("6", "GET", C + "/reference-intelligence"), ("6", "GET", "/api/build368/reference/connectors"), ("6", "POST", A + "/reference/prepare"),
     ("6", "POST", A + "/reference/{source_id}/enqueue"), ("6", "GET", A + "/reference/receipts"), ("6", "GET", A + "/reference/summary"),
     # 7 Crawler Production (369)
     ("7", "GET", C + "/crawler-production"), ("7", "GET", A + "/crawler369/status"), ("7", "POST", A + "/crawler369/sources/{source_id}/schedule"),
     ("7", "POST", A + "/crawler369/scheduler-tick"), ("7", "GET", A + "/crawler369/soak"),
+    # 8 Controlled Tor Gateway (370) – ersetzt durch das Darknet-Modul (eigene Einstellungen, Freigabe je Quelle)
+    ("8", "GET", C + "/tor-gateway"), ("8", "GET", "/api/build370/tor-status"), ("8", "POST", "/api/build370/tor-config"),
+    ("8", "POST", A + "/tor370/sources/{source_id}/enqueue"), ("8", "GET", A + "/tor370/status"), ("8", "GET", "/api/build370/crawler-roadmap"),
     # 9 Entity Resolution v2 (371) – die Regel „häufige Namen“ lebt in der PersonOSINT-Trefferbewertung weiter
     ("9", "GET", C + "/entity-resolution-v2"), ("9", "GET", A + "/entity371/status"), ("9", "POST", A + "/entity371/compare"),
     ("9", "POST", A + "/entity371/crawl-lead"),

@@ -11,8 +11,8 @@ from test_build492_intel import csrf_session
 ws = pytest.mark.parametrize("workspace", [create_workspace_app500], indirect=True)
 
 
-def test_retirement_list_covers_the_fourteen_pages():
-    assert sorted({page for page, _, _ in RETIRED}, key=int) == ["1", "2", "3", "4", "6", "7", "9", "10", "11", "12", "13", "14", "16", "17"]
+def test_retirement_list_covers_all_old_pages_except_the_reused_provenance_check():
+    assert sorted({page for page, _, _ in RETIRED}, key=int) == [str(n) for n in range(1, 18) if n != 15]
 
 
 @ws
@@ -24,7 +24,8 @@ def test_no_retired_address_is_routed_and_nothing_links_to_them(workspace):
     assert app.state.retired_routes >= len(RETIRED) - 5, "the routes really existed before and were taken out"
     csrf_session(workspace)
     for path in (f"/cases/{case_id}", f"/cases/{case_id}/operations", f"/cases/{case_id}/corporate", "/legacy",
-                 f"/workbench/recovery?case_id={case_id}", f"/workbench/checkpoint489?case_id={case_id}", f"/cases/{case_id}/voice378"):
+                 f"/workbench/recovery?case_id={case_id}", f"/workbench/checkpoint489?case_id={case_id}", f"/cases/{case_id}/voice378",
+                 f"/cases/{case_id}/public-money", f"/cases/{case_id}/tor-gateway", "/api/build370/tor-status"):
         assert client.get(path).status_code == 404, path
     menu = client.get("/workbench/report", params={"case_id": case_id}).text
     for gone in ("/legacy", "/workbench/recovery", "checkpoint489", "/operations", "voice378"):
