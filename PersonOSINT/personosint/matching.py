@@ -117,6 +117,28 @@ def name_similarity(a: str, b: str) -> float:
     return round(score, 3)
 
 
+# Häufige deutsche Familien- und Vornamen: Namensgleichheit allein trägt bei ihnen wenig (Regel aus Entity Resolution v2).
+COMMON_SURNAMES = set("""mueller schmidt schneider fischer weber meyer wagner becker schulz hoffmann schaefer koch bauer richter klein
+wolf schroeder neumann schwarz zimmermann braun krueger hofmann hartmann lange schmitt werner schmitz krause meier lehmann schmid
+schulze maier koehler herrmann koenig walter mayer huber kaiser fuchs peters lang scholz moeller weiss jung hahn schubert vogel
+friedrich keller guenther frank berger winkler roth beck lorenz baumann franke albrecht schuster simon ludwig boehm winter kraus
+martin schumacher kraemer vogt stein jaeger otto sommer gross seidel heinrich brandt haas schreiber graf schulte dietrich ziegler
+kuhn kuehn pohl engel horn busch bergmann thomas voigt sauer arnold wolff pfeiffer""".split())
+COMMON_FIRST_NAMES = set("""thomas michael andreas peter stefan stephan frank christian klaus wolfgang juergen martin uwe markus matthias
+alexander daniel jan tobias sebastian florian hans werner dieter manfred bernd ralf thorsten sven dirk jens holger maria ursula
+sabine petra monika andrea claudia susanne anna julia katharina laura lisa sarah christina stefanie nicole karin birgit gabriele
+renate elke anja sandra melanie martina heike silke kerstin tanja nina lena leonie lukas leon paul felix maximilian jonas david
+max elias ben noah""".split())
+
+
+def is_common_name(name: str) -> bool:
+    """Allerweltsname: häufiger Familienname und (falls vorhanden) häufiger Vorname, ohne weitere Namensteile."""
+    tokens = name_tokens(name)
+    if not tokens or tokens[-1] not in COMMON_SURNAMES:
+        return False
+    return len(tokens) == 1 or (len(tokens) == 2 and tokens[0] in COMMON_FIRST_NAMES)
+
+
 def score_candidate(subject: dict[str, Any], identifiers: Iterable[dict[str, Any]], candidate: dict[str, Any]) -> tuple[int, list[str]]:
     """Bewertet einen Quellentreffer gegen das Personenprofil.
 
@@ -201,6 +223,10 @@ def score_candidate(subject: dict[str, Any], identifiers: Iterable[dict[str, Any
                     score += 15
                     reasons.append(f"Geburtsjahr stimmt überein ({other[:4]})")
                 break
+    name_only = best >= 0.88 and len(reasons) == 1 and match_kind in {"name", ""}
+    if name_only and is_common_name(best_name):
+        score -= 15
+        reasons.append("Häufiger Name – Namensgleichheit allein ist ein schwacher Hinweis")
     weight = candidate.get("source_weight", 1.0)
     score = max(0.0, min(100.0, score * weight))
     if not reasons:

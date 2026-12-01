@@ -1171,7 +1171,7 @@ class Platform:
                 try:
                     res = fut.result()
                     candidates.extend(res)
-                    status.append({"source": smap[k].label, "query": v, "ok": True, "count": len(res), "message": ""})
+                    status.append({"source": smap[k].label, "query": v, "ok": True, "count": len(res), "message": getattr(res, "note", "")})
                 except SourceError as exc:
                     status.append({"source": smap[k].label, "query": v, "ok": False, "count": 0, "message": str(exc)})
                 except Exception as exc:  # noqa: BLE001 - eine defekte Quelle darf die Suche nicht abbrechen

@@ -24,7 +24,7 @@ MAX_DEPTH = 3
 
 #: Welche Arten von Kennungen können Treffer einer Quelle liefern? (Gegenstück zu Source.kinds)
 PRODUCES: dict[str, tuple[str, ...]] = {
-    "username_presence": ("username", "url"), "github": ("username", "url", "email", "employer", "location"),
+    "username_presence": ("username", "url"), "username_sweep": ("url",), "github": ("username", "url", "email", "employer", "location"),
     "gitlab": ("username", "url"), "bluesky": ("username", "url"), "mastodon": ("username", "url"), "gravatar": ("username", "url"),
     "wikidata": ("alias",), "wikidata_rel": ("alias", "employer", "location"), "openalex": ("employer",), "orcid": ("employer",),
     "interpol_yellow": (), "wayback": ("url",), "nominatim": ("location",),

@@ -401,9 +401,64 @@ def _username_presence(src: Source, kind: str, value: str, http: Http) -> list[d
         return [r for r in pool.map(probe, USERNAME_PLATFORMS) if r]
 
 
+
+class Results(list):
+    """Trefferliste mit Zusatzhinweis für die Statuszeile der Suche (z. B. „12 Plattformen nicht prüfbar“)."""
+
+    note: str = ""
+
+
+#: Browser-übliche Annahme-Kopfzeilen für Profilseiten (gleich wie bei der Kalibrierung)
+SWEEP_HEADERS = {"Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8", "Accept-Language": "de-DE,de;q=0.9,en;q=0.8"}
+
+
+def _sweep_sites() -> list[dict[str, Any]]:
+    """Kalibrierte Plattformen ohne die, die der genauere Benutzernamen-Check (Schnittstellen) schon abdeckt."""
+    from . import usernames
+
+    covered = {(urlsplit(p["profile"].replace("{u}", "x")).hostname or "").removeprefix("www.") for p in USERNAME_PLATFORMS}
+    return [s for s in usernames.sites()
+            if (urlsplit(s["url"].replace("{u}", "x")).hostname or "").removeprefix("www.") not in covered]
+
+
+def _username_sweep(src: Source, kind: str, value: str, http: Http) -> list[dict]:
+    from . import usernames
+
+    def get(url: str, headers: dict[str, str]) -> HttpResponse:
+        return src.get(http, url, {**SWEEP_HEADERS, **headers})
+
+    try:
+        res = usernames.sweep(value, get, _sweep_sites())
+    except ValueError as exc:
+        raise SourceError(str(exc)) from exc
+    count = res["count"]
+    total = res["checked"] - count[usernames.SKIPPED]
+    if not res["found"] and total and count[usernames.UNKNOWN] > total / 2:
+        raise SourceError(f"Keine verlässliche Aussage: {count[usernames.UNKNOWN]} von {total} Plattformen nicht prüfbar "
+                          "(Sperren, Captchas oder Netzausgang) – später oder über einen anderen Netzausgang wiederholen")
+    meta = usernames.catalog()
+    out = Results()
+    for row in res["found"]:
+        out.append({"title": f"{row['name']}: Konto „{res['user']}“ vorhanden", "url": row["url"],
+                    "snippet": f"Auf {row['name']} antwortet die Profilseite für „{res['user']}“ wie bei einem bestehenden Konto "
+                               f"(Prüfregel kalibriert am {meta.get('calibrated', '?')}). Gleicher Name heißt nicht gleiche Person.",
+                    "category": "Konto", "data": {"plattform": row["name"], "benutzername": res["user"],
+                                                 "plattform_kategorien": ", ".join(row["tags"][:6])}})
+    out.note = (f"{total} Plattformen geprüft: {count[usernames.FOUND]} gefunden, {count[usernames.ABSENT]} ohne Konto, "
+                f"{count[usernames.UNKNOWN]} nicht prüfbar")
+    return out
+
+
 SOURCES: list[Source] = [
     Source("username_presence", "Benutzernamen-Check (13 Plattformen)", "Prüft, auf welchen Plattformen ein Benutzername existiert.",
            ("username",), USERNAME_HOSTS, "Konto", 1.0, "Online-Präsenz", _username_presence, test_query=("username", "github")),
+    Source("username_sweep", "Benutzernamen-Suche (viele Plattformen)",
+           "Prüft einen Benutzernamen auf mehreren hundert kalibrierten Plattformen (Foren, soziale Netzwerke, Spiele, Technik, "
+           "Kleinanzeigen). Plattformdaten: Maigret (MIT), auf Zuverlässigkeit geprüft; ohne Plattformen, deren Mitgliedschaft "
+           "Gesundheit, Religion oder Sexualleben verrät.",
+           ("username",), (), "Konto", 0.8, "Online-Präsenz", _username_sweep, rate_per_min=0,
+           license="Nur Existenzprüfung öffentlicher Profilseiten; Plattformliste aus Maigret (MIT-Lizenz).",
+           docs="https://github.com/soxoj/maigret", test_query=("username", "github")),
     Source("github", "GitHub", "Öffentliche Profile (Benutzername oder vollständiger Name).", ("username", "name"),
            ("api.github.com",), "Konto", 1.0, "Online-Präsenz", _github),
     Source("gitlab", "GitLab", "Öffentliche Profile nach Benutzername.", ("username",), ("gitlab.com",), "Konto", 1.0, "Online-Präsenz", _gitlab, test_query=("username", "gitlab-bot")),
@@ -534,5 +589,13 @@ def research_links(subject: dict[str, Any], identifiers: Iterable[dict[str, Any]
 
 # Verlässlichkeit der Basisquellen nach Admiralty-Code (A = amtlich … F = nicht beurteilbar)
 for _src, _rel in {"interpol_yellow": "A", "wayback": "B", "openalex": "B", "orcid": "B", "wikidata": "C", "nominatim": "B",
-                   "gravatar": "C", "github": "C", "gitlab": "C", "bluesky": "C", "mastodon": "C", "username_presence": "D"}.items():
+                   "gravatar": "C", "github": "C", "gitlab": "C", "bluesky": "C", "mastodon": "C", "username_presence": "D",
+                   "username_sweep": "D"}.items():
     SOURCE_MAP[_src].reliability = _rel
+
+try:  # Hostliste der Benutzernamen-Suche aus der kalibrierten Plattformliste (fehlt die Datei, bleibt die Quelle ohne Hosts)
+    from .usernames import hosts as _sweep_hosts
+
+    SOURCE_MAP["username_sweep"].hosts = _sweep_hosts(_sweep_sites())
+except (OSError, ValueError, KeyError):
+    pass

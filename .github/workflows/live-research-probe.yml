@@ -9,6 +9,8 @@ on:
       - 'tools/live_probe.py'
       - 'src/eagleeye/application/ted.py'
       - 'src/eagleeye/application/darknet/**'
+      - 'tools/username_sites.py'
+      - 'PersonOSINT/personosint/usernames.py'
       - '.github/workflows/live-research-probe.yml'
 
 permissions:
@@ -52,6 +54,24 @@ jobs:
 
       - name: Darknet-Modul live (Ahmia über Tor, Onion-Seite als Beleg)
         run: python tools/live_probe.py darknet
+
+      - name: Benutzernamen-Plattformen kalibrieren (Maigret-Daten)
+        if: always()
+        continue-on-error: true
+        run: |
+          python -m pip download --no-deps --disable-pip-version-check -q maigret==0.6.7 -d /tmp/maigret
+          python -I -c "import glob, zipfile; z = zipfile.ZipFile(glob.glob('/tmp/maigret/*.whl')[0]); open('/tmp/maigret-data.json', 'wb').write(z.read('maigret/resources/data.json'))"
+          python tools/username_sites.py calibrate --maigret /tmp/maigret-data.json --report quellen-benutzernamen-kalibrierung.md
+
+      - name: Ausgelieferte Benutzernamen-Plattformen erneut prüfen
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ -f PersonOSINT/personosint/data/username_sites.json ]; then
+            python tools/username_sites.py verify --report quellen-benutzernamen.md
+          else
+            echo "Noch keine kalibrierte Plattformliste ausgeliefert."
+          fi
 
       - name: Quellen der Fallakte live
         if: always()
