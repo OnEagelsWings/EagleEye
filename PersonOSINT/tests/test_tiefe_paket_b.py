@@ -50,10 +50,14 @@ def test_google_and_bing_news_read_german_press_with_real_article_links():
         SRC["google_news"].run("name", "X Y", Routes({"https://news.google.com/": (200, '<!DOCTYPE x [<!ENTITY a "b">]><rss/>')}))
 
 
-WELCOME = """<html><form id="naviForm" name="naviForm" method="post" action="/rp_web/welcome.xhtml">
+WELCOME = """<html><form id="headerForm" name="headerForm" method="post" action="/rp_web/welcome.xhtml">
+<input type="hidden" name="headerForm" value="headerForm"/><input type="hidden" name="javax.faces.ViewState" value="head-vs"/>
+<a href="#" onclick="PF('sidebar1').hide();PrimeFaces.addSubmitParam('headerForm',{'j_idt51':'j_idt51','target':'erweiterteSucheLink'}).submit('headerForm');return false;">Erweiterte Suche</a>
+</form>
+<form id="naviForm" name="naviForm" method="post" action="/rp_web/welcome.xhtml">
 <input type="hidden" name="naviForm" value="naviForm"/><input type="hidden" name="javax.faces.ViewState" value="nav-vs"/>
 <a id="naviForm:normaleSucheLink" href="#" onclick="mojarra.jsfcljs(document.getElementById('naviForm'),{'naviForm:normaleSucheLink':'naviForm:normaleSucheLink'},'');return false">Normale Suche</a>
-<a id="naviForm:erweiterteSucheLink" href="#" onclick="mojarra.jsfcljs(document.getElementById('naviForm'),{'naviForm:erweiterteSucheLink':'naviForm:erweiterteSucheLink'},'');return false">Erweiterte Suche</a>
+<a id="naviForm:erweiterteSucheLink" href="#" onclick="pfWait.start();PrimeFaces.addSubmitParam('naviForm',{'naviForm:erweiterteSucheLink':'naviForm:erweiterteSucheLink','target':'erweiterteSucheLink'}).submit('naviForm');return false;">Erweiterte Suche</a>
 </form></html>"""
 FORM = """<html><form id="form" name="form" action="/rp_web/erweitertesuche.xhtml" method="post">
 <input type="hidden" name="form" value="form"/><input type="hidden" name="javax.faces.ViewState" value="vs-123"/>
@@ -106,6 +110,7 @@ def test_handelsregister_form_flow_results_and_hourly_limit(monkeypatch):
                                                                      ("POST", "erweitertesuche.xhtml")]
     nav = dict(sess.calls[1][2])
     assert nav["naviForm:erweiterteSucheLink"] == "naviForm:erweiterteSucheLink" and nav["javax.faces.ViewState"] == "nav-vs"
+    assert nav["target"] == "erweiterteSucheLink" and "j_idt51" not in nav, "the navigation form's own link is used"
     assert "naviForm:normaleSucheLink" not in nav, "only the clicked link is sent"
     sent = dict(sess.calls[-1][2])
     assert sent["form:schlagwoerter"] == "Beispiel GmbH" and sent["form:schlagwortOptionen"] == "1"

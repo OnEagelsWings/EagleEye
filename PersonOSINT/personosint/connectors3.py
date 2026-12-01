@@ -227,25 +227,35 @@ def _hr_row(cells: list[str]) -> dict[str, str] | None:
             "seat": cells[3] if len(cells) > 3 else "", "status": cells[4] if len(cells) > 4 else ""}
 
 
+def _jsf_click(link: tuple[str, str, str, str]) -> tuple[str, list[tuple[str, str]], str] | None:
+    """(Formular, Parameter, Link-ID) eines JSF/PrimeFaces-Befehlslinks aus seinem onclick, z. B.
+    ``PrimeFaces.addSubmitParam('naviForm',{'naviForm:x':'naviForm:x','target':'y'}).submit('naviForm')``."""
+    onclick = link[3]
+    form = re.search(r"(?:addSubmitParam\(\s*|getElementById\(\s*)'([^']+)'", onclick)
+    block = re.search(r"\{([^{}]*)\}", onclick)
+    if not form or not block:
+        return None
+    params = re.findall(r"'([^']+)'\s*:\s*'([^']*)'", block.group(1))
+    return (form.group(1), params, link[2]) if params else None
+
+
 def handelsregister_search(session: Any, term: str) -> list[dict[str, str]]:
     """Erweiterte Suche: Startseite (Sitzung), Suchformular, Formular absenden, Ergebnistabelle lesen."""
     start = session.get(HR_BASE + "welcome.xhtml")
     if start.status != 200:
         raise SourceError(f"Handelsregister nicht erreichbar (HTTP {start.status})")
     home = _parse(start.text)
-    link = next((lk for lk in home.links if re.search(r"erweiterte suche|advanced search", lk[1], re.I)), None)
+    links = [lk for lk in home.links if re.search(r"erweiterte suche|advanced search", lk[1], re.I)]
+    plain = next((lk for lk in links if lk[0] and not lk[0].startswith(("#", "javascript"))), None)
+    jsf = sorted((c for c in (_jsf_click(lk) for lk in links) if c and c[0] in home.forms), key=lambda c: ":" not in c[2])
     target = HR_BASE + "erweitertesuche.xhtml"
-    if link and link[0] and not link[0].startswith(("#", "javascript")):
-        page = session.get(urljoin(start.url or HR_BASE, link[0]))
-    elif link and ":" in link[2]:
-        # JSF-Befehlslink: Das Navigationsformular wird mit dem Parameter des Links abgeschickt (wie ein Klick im Browser)
-        form_id = link[2].split(":", 1)[0]
-        nav = home.forms.get(form_id)
-        if not nav:
-            raise SourceError("Navigation des Handelsregisters hat sich geändert – bitte vorerst manuell suchen")
-        pair = re.search(r"\{\s*'([^']+)'\s*:\s*'([^']*)'", link[3])
-        param = (pair.group(1), pair.group(2)) if pair else (link[2], link[2])
-        page = session.post(urljoin(start.url or HR_BASE, nav["action"] or "welcome.xhtml"), nav["fields"] + [param],
+    if plain:
+        page = session.get(urljoin(start.url or HR_BASE, plain[0]))
+    elif jsf:
+        # JSF-Befehlslink: Das zugehörige Formular wird mit den Parametern des Links abgeschickt (wie ein Klick im Browser)
+        form_id, params, _ = jsf[0]
+        nav = home.forms[form_id]
+        page = session.post(urljoin(start.url or HR_BASE, nav["action"] or "welcome.xhtml"), nav["fields"] + params,
                             {"Referer": start.url or HR_BASE})
         target = page.url or target
     else:

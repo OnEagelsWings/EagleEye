@@ -97,7 +97,17 @@ def _hr_diagnose(http) -> None:
         if "such" in (href + text).casefold() or "search" in (href + text).casefold():
             print(f"    Link: {text[:40]!r} → {href[:80]!r} id={ident!r} onclick={onclick[:160]!r}")
     print("    Formulare:", {k: [n for n, _ in f["fields"]][:12] + [b[0] for b in f["buttons"]][:6] for k, f in parsed.forms.items()})
-    for target in (c3.HR_BASE + "erweitertesuche.xhtml", c3.HR_BASE + "normalesuche.xhtml"):
+    for link in parsed.links:
+        click = c3._jsf_click(link)
+        if click and "erweitert" in link[1].casefold() and click[0] in parsed.forms:
+            form = parsed.forms[click[0]]
+            nav = sess.post(c3.urljoin(start.url, form["action"] or "welcome.xhtml"), form["fields"] + click[1], {"Referer": start.url})
+            forms = c3._parse(nav.text).forms
+            print(f"  Navigation über {click[0]} {click[1]}: HTTP {nav.status} → {nav.url}; Formulare: "
+                  f"{ {k: [n for n, _ in f['fields']][:25] + [b[0] for b in f['buttons']][:6] for k, f in forms.items()} }")
+            if nav.status != 200:
+                print("    Antwort:", " ".join(nav.text.split())[-800:])
+    for target in (c3.HR_BASE + "erweitertesuche.xhtml",):
         page = sess.get(target, {"Referer": start.url or c3.HR_BASE})
         print(f"  {target.rsplit('/', 1)[-1]}: HTTP {page.status} → {page.url} ({len(page.body)} Bytes)")
         if page.status != 200:
