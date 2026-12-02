@@ -167,7 +167,7 @@ jobs:
           if ($LASTEXITCODE) { throw "Importprüfung fehlgeschlagen" }
           $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\EagleEye"
           $shell = New-Object -ComObject WScript.Shell
-          $expected = @{ 'EagleEye Fallakte' = 'fallakte'; 'EagleEye Vault (empfohlen)' = 'vault'; 'PersonOSINT' = 'personosint'; 'PersonOSINT als Server' = 'personosint-server'; 'Quellen prüfen' = 'quellen'; 'Analyse-Arbeitsplatz' = 'analyse'; 'Forschungs-Brücke' = 'forschung'; 'Werkzeuge\Arbeitsordner wählen' = 'datenordner'; 'Werkzeuge\Startdiagnose' = 'diagnose'; 'Werkzeuge\Sicherung wiederherstellen' = 'wiederherstellen' }
+          $expected = @{ 'EagleEye Fallakte' = 'fallakte'; 'EagleEye Vault (empfohlen)' = 'vault'; 'Quellen prüfen' = 'quellen'; 'Analyse-Arbeitsplatz' = 'analyse'; 'Forschungs-Brücke' = 'forschung'; 'Werkzeuge\Arbeitsordner wählen' = 'datenordner'; 'Werkzeuge\Startdiagnose' = 'diagnose'; 'Werkzeuge\Sicherung wiederherstellen' = 'wiederherstellen' }
           foreach ($name in $expected.Keys) {
             $lnk = $shell.CreateShortcut("$menu\$name.lnk")
             if ($lnk.TargetPath -ne $py -or $lnk.Arguments -ne "-I -X utf8 -m eagleeye.bootstrap.windows_start $($expected[$name])") { throw "Startmenü-Eintrag falsch: $name -> $($lnk.TargetPath) $($lnk.Arguments)" }
@@ -222,6 +222,32 @@ jobs:
           try { & packaging/windows/signing/Setup-signieren.ps1 -Setup $setup } catch { $refused = $true }
           if (-not $refused) { throw "Signierskript hat eine falsche Prüfsumme nicht erkannt" }
 
+      - name: Büro-Signierung in einem Schritt (Windows PowerShell 5.1 wie auf den Büro-Rechnern)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in Get-ChildItem packaging/windows/signing/*.ps1) {
+            $fehler = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$fehler) | Out-Null
+            if ($fehler) { $fehler; throw "$($f.Name) lässt sich in Windows PowerShell 5.1 nicht lesen" }
+          }
+          # mit dem eben gebauten Setup (Zertifikat aus dem vorigen Schritt wird wiederverwendet, nichts Neues erzeugt)
+          $ziel = Join-Path $env:RUNNER_TEMP 'buero-signiert'
+          $vorher = @(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert).Count
+          $setup = (Get-Item build/out/EagleEye-Setup-*.exe).FullName
+          & packaging/windows/signing/Buero-Release-signieren.ps1 -Setup $setup -Ziel $ziel
+          if (@(Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert).Count -ne $vorher) { throw "Es wurde ein zweites Zertifikat erzeugt" }
+          $s = Get-AuthenticodeSignature (Join-Path $ziel (Split-Path $setup -Leaf))
+          if ($s.Status -ne 'Valid' -or -not $s.TimeStamperCertificate) { throw "Signatur ungültig: $($s.Status)" }
+          if ((Get-AuthenticodeSignature $setup).Status -eq 'Valid') { throw "Das Original wurde verändert statt der Kopie" }
+          foreach ($f in 'EagleEye-Buero-Signatur.cer', 'EagleEye-Buero-Signatur.Fingerabdruck.txt') { if (-not (Test-Path (Join-Path $ziel $f))) { throw "$f fehlt" } }
+          # Weg über das GitHub-Release (öffentlich, ohne Anmeldung)
+          $netz = Join-Path $env:RUNNER_TEMP 'buero-release'
+          & packaging/windows/signing/Buero-Release-signieren.ps1 -Ziel $netz   # ohne Version: neuestes Release
+          $s = Get-AuthenticodeSignature (Get-Item (Join-Path $netz 'EagleEye-Setup-*.exe')).FullName
+          if ($s.Status -ne 'Valid') { throw "Release-Setup nicht gültig signiert: $($s.Status)" }
+          Write-Host "Büro-Signierung in einem Schritt: lokal und aus dem GitHub-Release gültig signiert, mit Zeitstempel."
+
       - name: Update mit dem signierten Setup über die bestehende Installation, Daten bleiben
         run: |
           $marker = "$env:LOCALAPPDATA\EagleEye-500\installer-test.txt"
@@ -262,6 +288,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/windows/signing
       - uses: actions/download-artifact@v4
         with:
           name: EagleEye-Windows-Setup-${{ needs.installer.outputs.app }}
@@ -283,10 +312,13 @@ jobs:
           - Installation: \`$(basename "$setup")\` herunterladen und ausführen; Python muss nicht installiert sein.
           - Prüfsumme (SHA-256): \`$sha\` – unter Windows prüfen mit \`certutil -hashfile <Datei> SHA256\`.
           - Das Setup ist nicht signiert; Windows SmartScreen fragt deshalb nach („Weitere Informationen“ → „Trotzdem ausführen“).
-            Mit eigenem Büro-Zertifikat signieren: \`packaging/windows/signing/\`.
+          - Mit dem Büro-Zertifikat signieren: \`EagleEye-Buero-Signierung.zip\` auf dem Büro-PC entpacken und
+            \`Buero-Signierung.bat\` doppelklicken. Beim ersten Mal entsteht das Zertifikat auf diesem PC (der Schlüssel
+            verlässt ihn nie), danach wird das neueste Setup geladen, geprüft und signiert.
           - Bedienung: Betriebshandbuch Büro (im Startmenü unter EagleEye).
 
           Entwicklungsstand, keine Produktivfreigabe: nur mit Test- oder öffentlichen Daten arbeiten.
           NOTES
-          gh release create "v$APP" "$setup" "$setup.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          (cd packaging/windows/signing && zip -q -X ../../../EagleEye-Buero-Signierung.zip *.ps1 *.bat)
+          gh release create "v$APP" "$setup" "$setup.sha256" EagleEye-Buero-Signierung.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "EagleEye $APP – Testversion" --notes-file notes.md --prerelease

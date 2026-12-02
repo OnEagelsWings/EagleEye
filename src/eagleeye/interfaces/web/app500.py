@@ -7,7 +7,8 @@ from fastapi.responses import HTMLResponse
 from .app499 import create_workspace_app499
 from .operations476 import case_access, page
 
-def create_workspace_app500(*,base_dir=None,workspace_build="500.0"):
+def create_workspace_app500(*,base_dir=None,workspace_build="500.0",personen=True):
+    """``personen``: True = Personenrecherche eingebettet; ein Text = abgeschaltet, Hinweis mit diesem Text (Vault)."""
     app=create_workspace_app499(base_dir=base_dir,workspace_build=workspace_build)
     app.version=workspace_build
     app.title="EagleEye Internal 1.0 – Build "+workspace_build
@@ -42,6 +43,8 @@ def create_workspace_app500(*,base_dir=None,workspace_build="500.0"):
     attach_public_sources501(app, workspace_build)
     from .personosint_analysis502 import attach_personosint_analysis502
     attach_personosint_analysis502(app, workspace_build)
+    from .personen import attach_personen
+    attach_personen(app, workspace_build, disabled="" if personen is True else str(personen or "Personenrecherche abgeschaltet."))
     from .retired500 import retire
     retire(app)
     return app

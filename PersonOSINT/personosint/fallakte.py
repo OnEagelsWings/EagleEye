@@ -34,6 +34,9 @@ from pathlib import Path
 from typing import Any
 
 SKIP_SUFFIXES = ("-wal", "-shm", "-journal", ".lock")
+#: Im Vault läuft die Personenrecherche in der Vault-Oberfläche selbst (Arbeitsspeicher, Netzschalter des Vaults);
+#: die Fallakte bettet deshalb keine zweite ein, sondern verweist dorthin.
+VAULT_PERSONEN = "Im Vault läuft die Personenrecherche in der Vault-Oberfläche (Fenster „EagleEye Vault“), nicht in der Fallakte."
 READ_ATTEMPTS = 3
 
 
@@ -138,7 +141,7 @@ class FallakteVault:
                 try:
                     from eagleeye.interfaces.web.app500 import create_workspace_app500
 
-                    self.app = create_workspace_app500(base_dir=pending)
+                    self.app = create_workspace_app500(base_dir=pending, personen=VAULT_PERSONEN)
                 except Exception:
                     self.workdir = None  # Vermerk bleibt: nächster Versuch übernimmt denselben Ordner
                     raise
@@ -156,7 +159,7 @@ class FallakteVault:
                 self._remember_pending(work)
                 from eagleeye.interfaces.web.app500 import create_workspace_app500
 
-                self.app = create_workspace_app500(base_dir=work)
+                self.app = create_workspace_app500(base_dir=work, personen=VAULT_PERSONEN)
             except Exception:
                 shutil.rmtree(work, ignore_errors=True)
                 (self.store / "pending.enc").unlink(missing_ok=True)

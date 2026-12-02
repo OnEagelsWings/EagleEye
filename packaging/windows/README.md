@@ -15,13 +15,14 @@ signiert), dazu alle Bibliotheken in fest geprüften Versionen.
 |---|---|
 | EagleEye Fallakte | 3 |
 | EagleEye Vault (empfohlen) | V |
-| PersonOSINT | 1 |
-| PersonOSINT als Server | 2 |
 | Quellen prüfen (Berichte unter *Dokumente\EagleEye\Quellenprüfung*) | 4 |
 | Anleitung, Betriebshandbuch Büro | 5 |
 | Forschungs-Brücke | 6 |
 | Analyse-Arbeitsplatz | 7 |
 | Werkzeuge → Arbeitsordner wählen, Startdiagnose | `EAGLEEYE_DATENORDNER_WAEHLEN.bat`, `EAGLEEYE_START_DIAGNOSE.bat` |
+
+Die Personenrecherche (früher die Einträge *PersonOSINT* und *PersonOSINT als Server*, im alten Startmenü 1 und 2)
+ist Teil der Fallakte: im Auftrag Menü **Recherche → Personenrecherche**. Eine eigene Anmeldung gibt es dafür nicht mehr.
 
 Jeder Eintrag öffnet ein Konsolenfenster. Solange es offen ist, läuft der jeweilige Teil. Schließen beendet ihn.
 
@@ -61,7 +62,20 @@ Arbeitsordner über dieselbe Einstellung, der Vault liegt am selben Ort.
 
 Das Setup aus GitHub ist zunächst **unsigniert**. Für den eigenen Bürobetrieb genügt ein selbst erzeugtes
 Zertifikat. Der private Schlüssel bleibt auf **einem** Büro-Rechner und gelangt nie zu GitHub. Die Skripte
-liegen in `packaging/windows/signing/`:
+liegen in `packaging/windows/signing/` und jedem Release als `EagleEye-Buero-Signierung.zip` bei.
+
+**Kurzweg (empfohlen):** Die ZIP auf dem Büro-PC, der signiert, entpacken und **`Buero-Signierung.bat`**
+doppelklicken.
+- Beim ersten Mal fragt das Skript nach dem Büronamen und erzeugt das Zertifikat. Der Schlüssel ist nicht
+  exportierbar und bleibt im Zertifikatsspeicher dieses Windows-Benutzers.
+- Es trägt das Zertifikat auf diesem PC als vertrauenswürdig ein; Windows fragt einmal nach.
+- Danach lädt es das neueste Setup samt Prüfsumme aus GitHub, prüft und signiert es mit Zeitstempel. Eine
+  bestimmte Version: `Buero-Release-signieren.ps1 -Version 500.0.18`; ein schon geladenes Setup:
+  `-Setup <Pfad>`.
+- Ergebnis in *Dokumente\EagleEye\Setup-signiert*: das signierte Setup, `EagleEye-Buero-Signatur.cer` und
+  der Fingerabdruck für die anderen Büro-Rechner (dort einmal Schritt 2 unten).
+
+Die Einzelschritte, die das Skript nacheinander ausführt:
 
 1. Einmalig auf dem Rechner, der signiert:
    `Buero-Zertifikat-erstellen.ps1 -Name "<Name des Büros>"`. Den angezeigten Fingerabdruck notieren.

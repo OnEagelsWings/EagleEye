@@ -1,4 +1,4 @@
-<#
+﻿<#
   EagleEye – heruntergeladenes Installationsprogramm mit dem Büro-Zertifikat signieren und prüfen.
 
   1. Prüft zuerst die SHA-256-Prüfsumme gegen die .sha256-Datei aus dem GitHub-Lauf

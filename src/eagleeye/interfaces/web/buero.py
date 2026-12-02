@@ -227,7 +227,8 @@ def _csv(rows: list[list], filename: str) -> Response:
 
 #: Werkzeuge der Startseite nach Arbeitsschritten (Pfad, Name, kurze Erklärung) – alle fallbezogen
 TOOLS = (
-    ("Recherchieren", (("/workbench/public-sources", "Quellen & Personen", "Register, Presse, Konten"),
+    ("Recherchieren", (("/workbench/personen", "Personenrecherche", "Personen, Firmen, Konten, Karte"),
+                       ("/workbench/public-sources", "Quellen & Personen", "Register, Presse, Konten"),
                        ("/workbench/plan496", "Ermittlungsplan", "Was als Nächstes?"),
                        ("/workbench/ted", "EU-Ausschreibungen", "Aufträge und Vergaben"),
                        ("/workbench/darknet", "Darknet (Tor)", "nur freigegebene Quellen"))),
@@ -294,8 +295,9 @@ def _workplace_tools(rows: list[dict]) -> str:
                         for path, label, hint in tools)
         groups += f'<h3>{escape(phase)}</h3><div class="ws-tiles">{tiles}</div>'
     return ('<section class="card ws-tools"><h2>Werkzeuge</h2><label>Für Auftrag<select id="ws-case">' + options + '</select></label>'
-            + groups + '<p class="muted" style="margin-top:.8rem">Personensuche über viele Plattformen, Handelsregister und '
-            'Sanktionslisten: im Startmenü <strong>PersonOSINT</strong>; Ergebnisse übernehmt ihr in die Akte.</p></section>')
+            + groups + '<p class="muted" style="margin-top:.8rem">Die <strong>Personenrecherche</strong> (Konten auf hunderten '
+            'Plattformen, Handelsregister, Sanktionslisten, Karte, Netzwerk) gehört zum Auftrag; bestätigte Treffer '
+            'übernehmt ihr dort mit „In die Akte übernehmen“.</p></section>')
 
 
 def _overview(app, request, user, *, show_all: bool) -> str:

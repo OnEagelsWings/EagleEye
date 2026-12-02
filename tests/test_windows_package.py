@@ -241,3 +241,20 @@ def test_restore_entry_runs_the_encrypted_restore_into_a_new_folder(tmp_path, mo
     assert windows_start._wiederherstellen(tmp_path, []) == 0
     assert seen == [["--install-root", str(tmp_path), "--restore"]]
     assert "wiederherstellen" in windows_start.ENTRIES
+
+
+def test_signing_scripts_run_in_windows_powershell_51():
+    """Windows PowerShell 5.1 liest UTF-8 ohne BOM als ANSI: aus „–“ wird dann ein typografisches Anführungszeichen,
+    das Zeichenketten beendet. Alle Signierskripte brauchen deshalb das BOM."""
+    folder = PACKAGING / "signing"
+    scripts = sorted(folder.glob("*.ps1"))
+    assert {p.name for p in scripts} >= {"Buero-Zertifikat-erstellen.ps1", "Buero-Zertifikat-vertrauen.ps1",
+                                         "Setup-signieren.ps1", "Buero-Release-signieren.ps1"}
+    for script in scripts:
+        assert script.read_bytes().startswith(b"\xef\xbb\xbf"), script.name
+    bat = (folder / "Buero-Signierung.bat").read_bytes()
+    assert b"\r\n" in bat and b"\n" not in bat.replace(b"\r\n", b"") and bat.isascii()
+    assert b"Buero-Release-signieren.ps1" in bat
+    one_step = (folder / "Buero-Release-signieren.ps1").read_text(encoding="utf-8-sig")
+    assert "Buero-Zertifikat-erstellen.ps1" in one_step, "the key is created by the existing script (not exportable)"
+    assert "Export-PfxCertificate" not in one_step, "the private key is never exported"

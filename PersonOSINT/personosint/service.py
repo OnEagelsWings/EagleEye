@@ -192,6 +192,9 @@ class Platform:
         self.db = db
         self.data_dir = Path(data_dir)
         self.http = http or Http()
+        #: Eingebettet in die EagleEye-Fallakte: Fall-ID -> Ablehnungstext (leer = Netzabruf erlaubt).
+        #: Greift in ``case_http`` und damit für Suche, Folgesuchen, Tiefenrecherche, Überwachung und Beweissicherung.
+        self.network_gate: Any = None
         self.auto_geocode = auto_geocode
         self.vault = vault or Vault(self.data_dir / "secret.key")
         (self.data_dir / "photos").mkdir(parents=True, exist_ok=True)
@@ -446,6 +449,10 @@ class Platform:
             raise OpsecBlocked("Der für diesen Fall gewählte Netzausgang existiert nicht mehr. Bitte im OPSEC-Reiter neu wählen.") from exc
 
     def case_http(self, case: dict[str, Any], user_agent: str = "") -> RecordingHttp:
+        if self.network_gate is not None and case.get("id") is not None:
+            refusal = self.network_gate(case["id"])
+            if refusal:
+                raise OpsecBlocked(refusal)
         lv = ops.level(case.get("opsec_level"))
         prof = self.case_profile(case)
         if lv.require_egress and prof.kind == "direkt":

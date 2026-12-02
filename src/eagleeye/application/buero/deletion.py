@@ -381,6 +381,9 @@ def _run(ctx, user: dict, entry: dict) -> dict:
         found = _discover(ctx, case_id, seed=recorded)
         if found["unreadable"]:
             raise IncompleteDeletion(_unreadable_message(found["unreadable"]))
+        # Angebundene Module mit eigenem Speicher (z. B. Personenrecherche) löschen ihren Teil zuerst; wiederholbar.
+        for hook in list(ctx.__dict__.get("case_deletion_hooks", ())):
+            hook(case_id)
         keys = found["keys"]
         con = ctx.db.conn
         con.execute("PRAGMA secure_delete=ON")
