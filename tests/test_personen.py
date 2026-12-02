@@ -217,3 +217,44 @@ def test_vault_fallakte_points_to_the_vault_surface(tmp_path):
         assert client.get("/personen/api/cases").status_code == 503
     assert not (tmp_path / "data/personen").exists(), "no second person database inside the vault"
     ctx.close()
+
+
+@ws
+def test_rights_follow_mandate_changes_on_every_request(workspace):
+    """Codex P1 (PR #110): Fallliste und Schreibrechte folgen dem Auftragsteam auch nach dem ersten Öffnen."""
+    app, client, user, *_ = workspace
+    ctx = app.state.context
+    admin_csrf = csrf_session(workspace)
+    case_id = _accepted(client, ctx, user)
+    assert client.post("/buero/team/benutzer", data={"csrf": admin_csrf, "username": "anna.ermittlerin", "display_name": "Anna",
+                                                     "global_role": "investigator", "password": PW}).status_code in (303, 200)
+
+    def team(action, role, reason=""):
+        token = client.cookies.get(CSRF_COOKIE)
+        path = "/buero/auftrag/team" + ("/entziehen" if action == "remove" else "")
+        data = {"csrf": token, "case_id": case_id, "username": "anna.ermittlerin", "case_role": role}
+        if reason:
+            data["reason"] = reason
+        assert client.post(path, data=data, follow_redirects=False).status_code == 303
+
+    team("add", "investigator")
+    anna = TestClient(app)
+    session = ctx.team_identity_359.authenticate(username="anna.ermittlerin", password=PW, client_fingerprint=FP)
+    anna.cookies.set(COOKIE, session.token)
+    anna.cookies.set(CSRF_COOKIE, session.csrf_token)
+    app.state.personen.scheduler = False
+    started = anna.post("/workbench/personen", data={"csrf": session.csrf_token, "case_id": case_id}, follow_redirects=False)
+    assert started.status_code == 303
+    po_case = int(started.headers["location"].split("/case/")[1].split("/")[0])
+    assert app.state.personen.platform.get_case(po_case)["owner_id"] is None, "no permanent owner rights"
+    assert _po(anna, "POST", f"/api/cases/{po_case}/entities", json={"type": "person", "label": "Erika"}).status_code == 201
+
+    team("add", "read_only")
+    team("remove", "investigator", "Nur noch lesend beteiligt, Übergabe an Kollegin")
+    assert _po(anna, "GET", f"/api/cases/{po_case}").status_code == 200, "still allowed to read"
+    downgraded = _po(anna, "POST", f"/api/cases/{po_case}/entities", json={"type": "person", "label": "Max"})
+    assert downgraded.status_code == 403, "read-only mandate role cannot write any more"
+
+    team("remove", "read_only", "Auftrag abgegeben, kein Zugriff mehr nötig")
+    assert all(c["id"] != po_case for c in _po(anna, "GET", "/api/cases").json()), "list no longer shows the case"
+    assert _po(anna, "GET", f"/api/cases/{po_case}").status_code == 403

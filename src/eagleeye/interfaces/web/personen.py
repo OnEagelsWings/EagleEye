@@ -207,28 +207,66 @@ class Personen:
             self._tokens.pop(next(iter(self._tokens)))
         return token
 
-    def ensure_member(self, po_case_id: int, po_user: dict, member_role: str) -> None:
-        db = self.platform.db
-        case = db.one("SELECT owner_id, reviewer_id FROM cases WHERE id = ?", (po_case_id,))
-        if not case or po_user["id"] in (case["owner_id"], case["reviewer_id"]):
-            return
-        db.execute("DELETE FROM case_members WHERE case_id = ? AND user_id = ?", (po_case_id, po_user["id"]))
-        db.insert("case_members", {"case_id": po_case_id, "user_id": po_user["id"], "role": member_role, "added_at": _now()},
-                  returning=False)
-
-    def revoke(self, user: dict, po_case_id: int) -> None:
+    # ---------------------------------------------------------------- Rechte aus der Fallakte (bei jedem Abruf)
+    def _po_uid(self, user: dict) -> int | None:
         row = self.ctx.db.one("SELECT po_user_id FROM personen_users WHERE user_id=?", (str(user["user_id"]),))
-        if row:
-            self.platform.db.execute("DELETE FROM case_members WHERE case_id = ? AND user_id = ?", (po_case_id, row["po_user_id"]))
+        return int(row["po_user_id"]) if row else None
 
-    # ---------------------------------------------------------------- Personenfall zum Auftrag
-    def member_role(self, user: dict, case_id: str) -> str:
-        caps = self.ctx.team_governance_359.effective_capabilities(user, case_id)
+    def member_role(self, user: dict, case_id: str, caps=None) -> str | None:
+        """Rolle im Personenfall aus den *aktuellen* Rechten am Auftrag (None = kein Zugriff)."""
+        caps = set(self.ctx.team_governance_359.effective_capabilities(user, case_id) if caps is None else caps)
+        if "case.read" not in caps:
+            return None
         if "research.run" in caps:
             return "bearbeiter"
         if user.get("global_role") == "reviewer" or "source.review" in caps:
             return "pruefer"
         return "leser"
+
+    def sync(self, user: dict, link: dict) -> str | None:
+        """PersonOSINT-Mitgliedschaft an die aktuellen Rechte am Auftrag angleichen.
+
+        Eigentümer- und Prüfpersonenrechte von PersonOSINT gälten sonst dauerhaft, unabhängig vom Auftrag. Deshalb
+        haben verknüpfte Fälle keinen Eigentümer; die Prüfperson bleibt nur, solange sie mehr als lesen darf."""
+        db = self.platform.db
+        pid = int(link["po_case_id"])
+        case = db.one("SELECT owner_id, reviewer_id FROM cases WHERE id = ?", (pid,))
+        if not case:
+            return None
+        if case["owner_id"]:
+            owner = case["owner_id"]
+            db.execute("UPDATE cases SET owner_id = NULL WHERE id = ?", (pid,))
+            if not db.one("SELECT 1 AS x FROM case_members WHERE case_id = ? AND user_id = ?", (pid, owner)):
+                db.insert("case_members", {"case_id": pid, "user_id": owner, "role": "bearbeiter", "added_at": _now()},
+                          returning=False)
+        role = self.member_role(user, link["case_id"])
+        uid = self._po_uid(user)
+        if uid is None:
+            return role
+        if case["reviewer_id"] == uid and role in (None, "leser"):
+            db.execute("UPDATE cases SET reviewer_id = NULL WHERE id = ?", (pid,))
+        current = db.one("SELECT role FROM case_members WHERE case_id = ? AND user_id = ?", (pid, uid))
+        if role is None:
+            if current:
+                db.execute("DELETE FROM case_members WHERE case_id = ? AND user_id = ?", (pid, uid))
+            return None
+        if not current or current["role"] != role:
+            db.execute("DELETE FROM case_members WHERE case_id = ? AND user_id = ?", (pid, uid))
+            db.insert("case_members", {"case_id": pid, "user_id": uid, "role": role, "added_at": _now()}, returning=False)
+        return role
+
+    def sync_all(self, user: dict) -> None:
+        """Vor Übersichten (Fallliste, Benachrichtigungen): jeden verknüpften Fall der Person angleichen."""
+        uid = self._po_uid(user)
+        if uid is None:
+            return
+        db = self.platform.db
+        ids = {r["case_id"] for r in db.all("SELECT case_id FROM case_members WHERE user_id = ?", (uid,))}
+        ids |= {r["id"] for r in db.all("SELECT id FROM cases WHERE owner_id = ? OR reviewer_id = ?", (uid, uid))}
+        for pid in sorted(ids):
+            link = self.link_for_po(pid)
+            if link:
+                self.sync(user, link)
 
     def open_case(self, user: dict, case_id: str) -> int:
         """Personenfall des Auftrags (beim ersten Mal anlegen) und Zugang der Person sicherstellen."""
@@ -237,7 +275,8 @@ class Personen:
         po_user = self.po_user(user)
         link = self.link_for_case(case_id)
         if link and self.platform.db.one("SELECT id FROM cases WHERE id = ?", (link["po_case_id"],)):
-            self.ensure_member(link["po_case_id"], po_user, self.member_role(user, case_id))
+            if self.sync(user, link) is None:
+                raise HTTPException(403, BLOCKED["access"])
             return int(link["po_case_id"])
         if self.member_role(user, case_id) != "bearbeiter":
             raise HTTPException(403, "Die Personenrecherche zu diesem Auftrag hat noch niemand begonnen. "
@@ -267,6 +306,7 @@ class Personen:
                                 (str(case_id), created["id"], str(user["username"]), _now()))
             self.ctx.audit.log("personen_case_linked", "personen_link", str(case_id), str(case_id),
                                {"po_reference": created["reference"], "by": user["username"]})
+        self.sync(user, self.link_for_case(case_id))  # Anlegende/r wird Mitglied statt dauerhafter Eigentümer
         return int(created["id"])
 
     def delete_for_case(self, case_id: str) -> None:
@@ -292,6 +332,9 @@ class Personen:
             return 403, BLOCKED["backup"]
         if writing and sub in {"/api/cases", "/api/demo"}:
             return 403, BLOCKED["new"]
+        if not writing and sub in {"/api/cases", "/api/notifications"}:
+            self.sync_all(user)  # Übersichten zeigen nur, worauf die Person heute noch Zugriff hat
+            return None
         match = re.match(r"^/api/(?:admin/)?cases/(\d+)(/[^?]*)?$", sub)
         if not match:
             return None
@@ -303,10 +346,9 @@ class Personen:
         link = self.link_for_po(po_case)
         if not link:
             return None  # übernommener Fall ohne Auftrag: PersonOSINT-Regeln
-        # Nur lesen, nicht protokollieren: Die Oberfläche fragt viele Daten parallel ab. Protokolliert wird der Zugang
-        # beim Öffnen über die Fallakte (/workbench/personen); hier zählt, ob der Zugriff auf den Auftrag noch besteht.
-        if "case.read" not in self.ctx.team_governance_359.effective_capabilities(user, link["case_id"]):
-            self.revoke(user, po_case)
+        # Rechte lesen, nicht protokollieren: Die Oberfläche fragt viele Daten parallel ab. Protokolliert wird der Zugang
+        # beim Öffnen über die Fallakte (/workbench/personen); hier gelten die heutigen Rechte am Auftrag.
+        if self.sync(user, link) is None:
             return 403, BLOCKED["access"]
         if writing and NETWORK_ACTIONS.match(rest):
             refusal = self.gate(po_case)
@@ -351,6 +393,7 @@ class Gateway:
             return await RedirectResponse(PREFIX + "/", status_code=307)(scope, receive, send)
         try:
             app = await run_in_threadpool(self.personen.app)
+            token = await run_in_threadpool(self.personen.token, user, request)  # legt das Konto an, bevor angeglichen wird
             refusal = await run_in_threadpool(self.personen.check, user, request.method, sub)
         except HTTPException as exc:
             return await JSONResponse({"detail": exc.detail}, status_code=exc.status_code)(scope, receive, send)
@@ -359,7 +402,6 @@ class Gateway:
         if sub in {"/", "/index.html"}:
             html = await run_in_threadpool(self.personen.index)
             return await HTMLResponse(html, headers={"Cache-Control": "no-store"})(scope, receive, send)
-        token = await run_in_threadpool(self.personen.token, user, request)
         headers = [(k, v) for k, v in scope["headers"] if k.lower() != b"cookie"]
         headers.append((b"cookie", ("ee_session=" + token).encode("latin-1")))
         inner = dict(scope, headers=headers)
