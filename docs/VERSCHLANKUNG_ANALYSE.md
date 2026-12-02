@@ -1,7 +1,7 @@
 # Verschlankung: Was ist wirklich tot, und was fiele weg?
 
-Stand 26.11.2026, Gesamtversion 500 (`main` 2adbd32) plus Windows-Installer. Es wurde **nichts gelöscht**.
-Dieses Dokument ist die Entscheidungsgrundlage für Schritt 2 (Aufräumen).
+Stand 26.11.2026, Gesamtversion 500 (`main` 2adbd32) plus Windows-Installer. **Stufe 1 ist am 02.12.2026 umgesetzt –
+siehe Abschnitt „Umsetzung Stufe 1“ am Ende.**
 
 ## Kurzfassung
 
@@ -126,3 +126,31 @@ Erst nach Stufe 3 lohnt das Zusammenführen der 128 Schichten zu **einem** Start
   folgt deshalb ein Mitschnitt im echten Browser.
 - Seiten, die erst mit bestimmten Daten erscheinen (z. B. eine Rechnung als PDF), gelten als erreichbar, weil sie
   im selben Modul wie erreichbare Seiten liegen.
+
+
+## Umsetzung Stufe 1 (02.12.2026)
+
+**Entfernt:** 1.041 Module (rund 98.000 Zeilen), 244 nie angeforderte Dienste samt Registereinträgen, 740 Dateien im
+Hauptordner und in `tools/` (Notizen, Prüfprotokolle, Starter und Installer alter Builds), 31 nur von Hand startbare
+GitHub-Läufe für alte Versionen (Builds 452–482) und die Tests der gelöschten Testschichten 360–363 und 460.
+Der Hauptordner hat jetzt 317 statt 1.032 Dateien. Alles bleibt in der Git-Historie.
+
+**Vorsichtiger als die Analyse oben.** Die Klasse C1 („nie angefordert“) zählte nur Anforderungen aus beim Start
+geladenem Code. Die Kommandozeile (`eagleeye selftest`/`demo`) und die alte Desktop-Oberfläche fordern aber weitere
+Dienste an. Die Löschliste wurde deshalb neu berechnet: Ein Dienst lebt, sobald irgendein verbleibendes Modul seinen
+Namen nennt – als Attribut oder Zeichenkette, auch bei allgemeinen Wörtern –, wiederholt bis zum Fixpunkt
+(`tools/verschlankung/stufe1_fixpoint.py`). Dadurch bleiben **155 Module, die die erste Analyse gelöscht hätte**.
+Zusätzlich wurde jede gelöschte Datei über ihren Dateinamen gesucht: `retrieval_worker451.py` wird von der
+Abruf-Isolation als eigener Prozess über den Dateinamen gestartet und bleibt deshalb. Dateien im Hauptordner fallen nur
+weg, wenn nichts Verbleibende sie nennt – Code, Tests, Workflows, Setup, Handbücher (`stufe1_root_refs.py`).
+
+**Nachweis, dass nichts eingeschränkt ist:**
+
+| Prüfung | Ergebnis |
+|---|---|
+| Jeder der 432 verbleibenden Dienste einzeln aufgebaut, jedes der 1.004 Module importiert (`stufe1_services_snapshot.py`) | vorher und nachher identisch |
+| Jede der 446 GET-Adressen der App angemeldet abgerufen, mit Fall (`stufe1_route_sweep.py`), Status und Aufbau der Antwort | identisch (einzige Abweichung: Feld `editable_install` – Messartefakt eines lokalen Paketordners, nicht im Repository) |
+| Volle Testsuite | kein neuer Fehlschlag |
+| PersonOSINT-Suite, Windows-Setup, CI, Live-Probe | siehe Pull Request |
+
+Weiter bestehen die 128 Programmschichten (`app364` … `app500`); sie zusammenzuführen ist Stufe 3.
