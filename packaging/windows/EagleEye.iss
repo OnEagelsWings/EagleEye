@@ -56,6 +56,9 @@ Name: "desktopicon"; Description: "Verknüpfung „EagleEye Fallakte“ auf dem 
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\tools"
 Type: filesandordirs; Name: "{app}\docs"
+; Die Personenrecherche ist jetzt Teil der Fallakte (Menü Recherche → Personenrecherche): alte Einträge entfernen.
+Type: files; Name: "{group}\PersonOSINT.lnk"
+Type: files; Name: "{group}\PersonOSINT als Server.lnk"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -63,8 +66,6 @@ Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs c
 [Icons]
 Name: "{group}\EagleEye Fallakte"; Filename: "{#Py}"; Parameters: "{#Start} fallakte"; WorkingDir: "{app}"; Comment: "Büro, Aufträge, Web-Belege, Befunde, Bericht"
 Name: "{group}\EagleEye Vault (empfohlen)"; Filename: "{#Py}"; Parameters: "{#Start} vault"; WorkingDir: "{app}"; Comment: "Verschlüsselte Recherche-Station, nur dieser Rechner"
-Name: "{group}\PersonOSINT"; Filename: "{#Py}"; Parameters: "{#Start} personosint"; WorkingDir: "{app}"; Comment: "Personen- und Firmenrecherche"
-Name: "{group}\PersonOSINT als Server"; Filename: "{#Py}"; Parameters: "{#Start} personosint-server"; WorkingDir: "{app}"; Comment: "Wie PersonOSINT, zusätzlich im eigenen Netz erreichbar"
 Name: "{group}\Quellen prüfen"; Filename: "{#Py}"; Parameters: "{#Start} quellen"; WorkingDir: "{app}"; Comment: "Welche Datenquellen antworten von diesem Rechner aus"
 Name: "{group}\Analyse-Arbeitsplatz"; Filename: "{#Py}"; Parameters: "{#Start} analyse"; WorkingDir: "{app}"; Comment: "Metadaten, Texterkennung, Video, Spuren in Dateien (lokal)"
 Name: "{group}\Forschungs-Brücke"; Filename: "{#Py}"; Parameters: "{#Start} forschung"; WorkingDir: "{app}"; Comment: "Öffentliche Sachthemen, mit manueller Freigabe"

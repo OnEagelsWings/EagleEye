@@ -189,8 +189,39 @@ sichern, Büroleitung informieren, Meldung an Polizei bzw. jugendschutz.net.
 
 #### 3.4.4 Personenrecherche in der Tiefe (PersonOSINT)
 
-Die Personenrecherche läuft im Startmenü unter **PersonOSINT**; Ergebnisse übernehmt ihr in die
-Fallakte. Seit dieser Version gibt es dort zusätzlich:
+Die Personenrecherche ist **Teil der Fallakte**: im Auftrag Menü **Recherche → Personenrecherche**
+(oder die Kachel auf dem Arbeitsplatz). Eine eigene Anmeldung gibt es nicht – wer in der Fallakte
+angemeldet ist, ist es auch hier. Die Startmenü-Einträge *PersonOSINT* und *PersonOSINT als Server*
+entfallen; das Setup entfernt sie.
+
+- **Beginnen.** Beim ersten Öffnen zeigt die Seite Zweck und Rechtsgrundlage des Auftrags;
+  **Personenrecherche beginnen** legt den Personenfall an (Titel = Aktenzeichen und Auftragstitel).
+  Beginnen kann, wer am Auftrag recherchieren darf. Danach öffnet der Menüpunkt den Fall direkt.
+- **Wer sieht was.** Zugriff hat, wer Zugriff auf den Auftrag hat – geprüft bei jedem Abruf. Wird
+  jemand aus dem Auftrag genommen, ist die Personenrecherche für ihn sofort zu. Rollen kommen aus
+  der Fallakte (Büroleitung = Verwaltung, Ermittler/in = Recherche, Prüfer/in = Prüfen, Lesen = Lesen).
+- **Netz nur bei freigegebenem Auftrag.** Suche, Folgesuchen, Tiefenrecherche, Überwachung und
+  Beweissicherung fragen das Netz nur an, solange der Auftrag angenommen und offen ist – dieselbe
+  Sperre wie überall in der Fallakte, auch für Läufe im Hintergrund. Notizen, Prüfen und Export
+  bleiben möglich.
+- **In die Akte übernehmen.** Im Fallkopf **⇪ In die Akte übernehmen**: bestätigte Treffer mit
+  öffentlicher HTTPS-Adresse werden *ungeprüfte Suchhinweise* der Akte (Recherche → Suchhinweise),
+  höchstens 50 je Durchgang, Doppelte werden übersprungen. Identitäten, Belege und
+  Prüfentscheidungen gehen nicht mit – die prüft ihr in der Akte wie jeden anderen Hinweis.
+- **Zurück.** **↩ Zur Auftragsakte** im Fallkopf, **← Arbeitsplatz** oben rechts.
+- **Was die Fallakte führt**, ist in der Personenrecherche gesperrt: Anmeldung, Passwort und
+  Zwei-Faktor (Mein Konto), Benutzer (Büro → Team), Team eines Auftrags, freie neue Fälle,
+  eigene Sicherungen, Löschen.
+- **Sicherung und Löschung.** Die Daten liegen im Arbeitsordner der Fallakte (`data\personen`) und
+  sind in der verschlüsselten Büro-Sicherung enthalten. Wird der Auftrag endgültig gelöscht, geht
+  die Personenrecherche mit (Personen, Treffer, Fotos, Belege; Protokolltexte geschwärzt, freier
+  Speicher überschrieben).
+- **Bisherige Einzelinstallation.** Gab es auf dem Rechner schon PersonOSINT, übernimmt die Fallakte
+  beim ersten Öffnen eine **Kopie** dieser Fälle (das Original bleibt unberührt). Sie erscheinen bei
+  Konten mit gleichem Benutzernamen; die Büroleitung sieht alle nicht vertraulichen.
+- Der **EagleEye Vault** bleibt eine eigene, verschlüsselte Station mit eigener Anmeldung.
+
+Seit dieser Version gibt es in der Personenrecherche zusätzlich:
 
 | Quelle | Was sie liefert | Grenzen |
 |---|---|---|

@@ -66,7 +66,8 @@ def open_database(settings: Settings) -> Database:
 
 def create_app(data_dir: Path | str | None = None, http: Http | None = None, auto_geocode: bool = True,
                settings: Settings | None = None, start_scheduler: bool = True, *,
-               db: Database | None = None, vault: Vault | None = None, refdata_db: Database | None = None) -> FastAPI:
+               db: Database | None = None, vault: Vault | None = None, refdata_db: Database | None = None,
+               announce_setup: bool = True) -> FastAPI:
     """Ohne ``db``/``vault``: klassischer Betrieb (Datenbankdatei + Schlüsseldatei im Datenordner).
     Mit beiden: Vault-Betrieb – Datenbank im Arbeitsspeicher, Schlüssel ohne Datei (siehe ``vault_app``)."""
     settings = settings or Settings()
@@ -167,7 +168,7 @@ def create_app(data_dir: Path | str | None = None, http: Http | None = None, aut
 
     failed_by_ip: dict[str, list[float]] = {}
     setup_code = "-".join(secrets.token_hex(2).upper() for _ in range(3))
-    if auth.user_count() == 0:
+    if announce_setup and auth.user_count() == 0:  # eingebettet (Fallakte): keine eigene Ersteinrichtung
         msg = f"EagleEye-Ersteinrichtung: Einrichtungscode {setup_code} (nur nötig, wenn die Einrichtung nicht direkt auf diesem Rechner erfolgt)"
         log.warning(msg)
         print(msg, flush=True)

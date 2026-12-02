@@ -7,6 +7,10 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const COLORS = window.NetworkGraph.colors();
+  // Basisadresse: leer im Einzelbetrieb, „/personen“ eingebettet in die EagleEye-Fallakte (gemeinsame Anmeldung).
+  const metaOf = (n) => ((document.querySelector(`meta[name="${n}"]`) || {}).content || "");
+  const P = metaOf("ee-base").replace(/\/$/, "");
+  const EMBED = metaOf("ee-embedded") === "1";
   const state = { meta: null, cases: [], caseId: null, tab: "overview", graph: null, map: null, findingFilter: "neu", selEntity: null, searchEntity: null, lastSearch: null, auth: null, view: "", users: [], presenceTimer: null };
 
   async function api(method, url, body) {
@@ -14,7 +18,7 @@
     if (state.auth && state.auth.csrf) opts.headers["X-CSRF-Token"] = state.auth.csrf;
     if (body instanceof FormData) opts.body = body;
     else if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-    const r = await fetch(url, opts);
+    const r = await fetch(url.startsWith("/api/") ? P + url : url, opts);
     if (r.status === 204) return null;
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -332,6 +336,8 @@
           ${c.retention_until ? `<span class="badge ${c.retention_until <= new Date().toISOString().slice(0, 10) ? "b-red" : "b-grey"}" title="Löschfrist laut Löschkonzept – danach Fall löschen oder Verlängerung begründen">🗑 Löschfrist ${esc(fmtDate(c.retention_until))}</span>` : ""}
           <select id="case-status" aria-label="Fallstatus" style="width:auto" ${ov.permissions.includes("write") || ov.permissions.includes("review") ? "" : "disabled"}>${state.meta.case_statuses.map((s) => opt(s, "Status: " + s, c.status)).join("")}</select>
           <button class="btn ${ov.permissions.includes("manage") ? "" : "hidden"}" id="case-edit">✎ Fall & Team</button>
+          ${EMBED ? `<a class="btn" href="/workbench/personen/uebernehmen?po_case=${c.id}" title="Bestätigte Treffer als ungeprüfte Suchhinweise in die Auftragsakte übernehmen">⇪ In die Akte übernehmen</a>
+          <a class="btn" href="/workbench/personen/akte?po_case=${c.id}">↩ Zur Auftragsakte</a>` : ""}
           <a class="btn btn-primary" href="#/case/${c.id}/dossier">⬇ Dossier</a>
         </div>
       </div>
@@ -447,7 +453,7 @@
   async function tabOverview(el, ov) {
     const s = ov.subject, c = ov.counts, missing = ov.case.case_type === "vermisst";
     const d = s ? s.data || {} : {};
-    const photo = s && s.photo ? `style="background-image:url('/api/cases/${ov.case.id}/entities/${s.id}/photo?${encodeURIComponent(s.photo)}')"` : "";
+    const photo = s && s.photo ? `style="background-image:url('${P}/api/cases/${ov.case.id}/entities/${s.id}/photo?${encodeURIComponent(s.photo)}')"` : "";
     el.innerHTML = `
       ${ov.next_step ? `<div class="next-step"><div><div class="small muted">Nächster Schritt</div><b>${esc(ov.next_step.label)}</b></div>
         <a class="btn btn-success" style="margin-left:auto" href="#/case/${ov.case.id}/${ov.next_step.tab}">Jetzt erledigen →</a></div>` :
@@ -582,7 +588,7 @@
       if (k === "vermisst_status") return `<label class="field"><span>${l}</span><select name="${k}">${["", "vermisst", "aufgefunden (wohlbehalten)", "aufgefunden (verletzt)", "verstorben aufgefunden", "Kontakt hergestellt", "Fall eingestellt"].map((s) => opt(s, s || "–", d[k])).join("")}</select></label>`;
       return `<label class="field" ${long ? 'style="grid-column:1/-1"' : ""}><span>${l}</span>${long ? `<textarea name="${k}">${esc(d[k] || "")}</textarea>` : `<input type="${type}" name="${k}" value="${esc(d[k] || "")}">`}</label>`;
     };
-    const photoUrl = e.photo ? `/api/cases/${ov.case.id}/entities/${e.id}/photo?${encodeURIComponent(e.photo)}` : "";
+    const photoUrl = e.photo ? `${P}/api/cases/${ov.case.id}/entities/${e.id}/photo?${encodeURIComponent(e.photo)}` : "";
     box.innerHTML = `
       <div class="card">
         <div class="card-head">
@@ -1003,7 +1009,7 @@
             <span class="box">Sicherheit ≥ <input type="range" id="g-conf" min="0" max="100" step="10" value="0"> <b id="g-conf-v">0 %</b></span>
             <button class="btn btn-sm" id="g-fit">⤢ Einpassen</button>
             <button class="btn btn-sm" id="g-relayout">↻ Neu anordnen</button>
-            <a class="btn btn-sm" href="/api/cases/${ov.case.id}/graph.png">⬇ PNG</a>
+            <a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/graph.png">⬇ PNG</a>
           </div>
           <div class="graph-legend">${types.map((t) => `<label><input type="checkbox" data-type="${t}" checked><span class="type-dot" style="background:${COLORS[t]}"></span>${esc(state.meta.entity_types[t])}</label>`).join("")}</div>
           <div class="graph-tip" id="g-tip"></div>
@@ -1038,10 +1044,10 @@
             ${net.isolated.length ? `<div class="small muted">Ohne Verbindung: ${net.isolated.slice(0, 10).map((m) => esc(m.label)).join(", ")}${net.isolated.length > 10 ? " …" : ""}</div>` : ""}</div>` : ""}
           <div class="card"><h3>⇄ Austausch</h3>
             <div class="small muted" style="margin-bottom:.4rem">Offene Formate – jeder Export erhält eine Export-ID und steht im Register.</div>
-            <div class="row"><a class="btn btn-sm" href="/api/cases/${ov.case.id}/export/graph.gexf" title="Für Gephi und andere Graph-Programme">GEXF (Gephi)</a>
-              <a class="btn btn-sm" href="/api/cases/${ov.case.id}/export/graph.ftm" title="FollowTheMoney – Format von Aleph und OpenSanctions">FollowTheMoney</a>
-              <a class="btn btn-sm" href="/api/cases/${ov.case.id}/export/graph.canvas" title="JSON Canvas – z. B. für Obsidian">Canvas</a>
-              <a class="btn btn-sm" href="/api/cases/${ov.case.id}/export/obsidian.zip" title="Notizen mit Verknüpfungen, geprüfte Aussagen und Graph – unverschlüsselt, Hinweis liegt bei">Obsidian-Vault</a></div>
+            <div class="row"><a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/export/graph.gexf" title="Für Gephi und andere Graph-Programme">GEXF (Gephi)</a>
+              <a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/export/graph.ftm" title="FollowTheMoney – Format von Aleph und OpenSanctions">FollowTheMoney</a>
+              <a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/export/graph.canvas" title="JSON Canvas – z. B. für Obsidian">Canvas</a>
+              <a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/export/obsidian.zip" title="Notizen mit Verknüpfungen, geprüfte Aussagen und Graph – unverschlüsselt, Hinweis liegt bei">Obsidian-Vault</a></div>
             ${ov.permissions.includes("write") ? `<div class="row" style="margin-top:.5rem"><label class="btn btn-sm">⬆ FollowTheMoney einlesen<input type="file" id="g-ftm" hidden accept=".json,.ftm,.ndjson"></label>
               <span class="small muted">z. B. Export aus EagleEye Build 492/500, Aleph oder OpenSanctions. Alles bleibt ungeprüft (Sicherheit 40 %).</span></div>` : ""}</div>
         </div>
@@ -1313,10 +1319,10 @@
             <div class="opsec-strip small">🛡 Jeder Export erhält eine <b>Export-ID</b> (Fußzeile, Dateiname, Register im OPSEC-Reiter); Metadaten werden neutralisiert.${op.can_export ? "" : " <b>Sie dürfen auf dieser OPSEC-Stufe nicht exportieren.</b>"}</div>
             <div class="row"><button class="btn btn-primary btn-lg" data-fmt="docx">⬇ Word (.docx)</button>
               ${meta.pdf ? '<button class="btn btn-lg" data-fmt="pdf">⬇ PDF/A</button>' : '<span class="small muted">PDF/A: LibreOffice auf dem Server installieren</span>'}</div>
-            <div class="row" style="margin-top:.7rem"><a class="btn" href="/api/cases/${ov.case.id}/export/beweispaket.zip">🗄 Beweispaket (${evid.length} Belege)</a>
-              <a class="btn" href="/api/cases/${ov.case.id}/graph.png">🕸️ Netzwerkgrafik</a><a class="btn" href="/api/cases/${ov.case.id}/export/case.json">🗂️ Falldaten (JSON)</a>
-              <a class="btn" href="/api/cases/${ov.case.id}/export/eagleeye.zip" title="Fundstellen und Einträge passend geteilt für die Übernahme in die EagleEye-Fallakte (Build 493/494). Dort bleibt alles ungeprüft.">🔁 Übergabe an EagleEye</a>
-              ${missing ? `<a class="btn" href="/api/cases/${ov.case.id}/export/poster.docx">🆘 Suchplakat</a>` : ""}</div>
+            <div class="row" style="margin-top:.7rem"><a class="btn" href="${P}/api/cases/${ov.case.id}/export/beweispaket.zip">🗄 Beweispaket (${evid.length} Belege)</a>
+              <a class="btn" href="${P}/api/cases/${ov.case.id}/graph.png">🕸️ Netzwerkgrafik</a><a class="btn" href="${P}/api/cases/${ov.case.id}/export/case.json">🗂️ Falldaten (JSON)</a>
+              <a class="btn" href="${P}/api/cases/${ov.case.id}/export/eagleeye.zip" title="Fundstellen und Einträge passend geteilt für die Übernahme in die EagleEye-Fallakte (Build 493/494). Dort bleibt alles ungeprüft.">🔁 Übergabe an EagleEye</a>
+              ${missing ? `<a class="btn" href="${P}/api/cases/${ov.case.id}/export/poster.docx">🆘 Suchplakat</a>` : ""}</div>
           </div>
           <div class="card"><div class="card-head"><h2>📎 Belege (${evid.length})</h2>
             <div class="right">${canWrite ? `<button class="btn btn-sm" id="ev-all" title="Alle bestätigten Treffer mit Webadresse sichern">Bestätigte Treffer sichern</button>` : ""}</div></div>
@@ -1330,8 +1336,8 @@
                   ${evMeta(e).map((x) => `<div class="muted">${esc(x)}</div>`).join("")}</td>
                 <td>${fmtTs(e.retrieved_at)}<br><span class="muted">${e.kind === "dokument" ? "" : "HTTP " + e.status + " · "}${Math.max(1, Math.round(e.size / 1024))} KB · ${esc(e.egress)}</span>
                   <br><code title="SHA-256 ${esc(e.sha256)}">${esc(e.sha256.slice(0, 12))}…</code>${e.has_warc ? ' <span class="badge b-green" title="Aufzeichnung im Archivstandard WARC vorhanden">WARC</span>' : ""}</td>
-                <td class="nowrap"><a class="btn btn-sm" href="/api/cases/${ov.case.id}/evidence/${e.id}/download" title="Originaldatei (als Download, wird nicht im Browser ausgeführt)">⬇</a>
-                  ${e.has_warc ? `<a class="btn btn-sm" href="/api/cases/${ov.case.id}/evidence/${e.id}/warc" title="WARC-Aufzeichnung herunterladen">WARC</a>` : ""}
+                <td class="nowrap"><a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/evidence/${e.id}/download" title="Originaldatei (als Download, wird nicht im Browser ausgeführt)">⬇</a>
+                  ${e.has_warc ? `<a class="btn btn-sm" href="${P}/api/cases/${ov.case.id}/evidence/${e.id}/warc" title="WARC-Aufzeichnung herunterladen">WARC</a>` : ""}
                   ${e.has_text ? `<button class="btn btn-sm" data-ev-text="${e.id}" title="Textfassung lesen – mit Seitenangabe und Erwähnungen von Fallpersonen">Text</button>` : ""}
                   <button class="btn btn-sm" data-ev-verify="${e.id}" title="Unverändertheit prüfen (Original, WARC, Wiedergabe)">✓</button>
                   ${canManage ? `<button class="btn btn-sm btn-danger" data-ev-del="${e.id}" title="Beleg löschen (Prüfsumme bleibt im Protokoll)">×</button>` : ""}</td></tr>`).join("")}</table></div>`
@@ -1351,7 +1357,7 @@
     $("#dx-unrev").onchange = (e) => { state.dossierUnrev = e.target.checked; renderCase(); };
     $$("[data-fmt]", el).forEach((b) => (b.onclick = () => {
       const q = new URLSearchParams({ template: tpl, format: b.dataset.fmt, include_unreviewed: unrev, include_graph: $("#dx-graph").checked, include_audit: $("#dx-audit").checked });
-      window.location.href = `/api/cases/${ov.case.id}/export/dossier.docx?${q}`;
+      window.location.href = `${P}/api/cases/${ov.case.id}/export/dossier.docx?${q}`;
       toast(b.dataset.fmt === "pdf" ? "PDF/A wird erstellt (kann einige Sekunden dauern) …" : "Dossier wird erstellt …", "ok");
       setTimeout(() => { if (state.tab === "dossier") renderCase(); }, 4000);
     }));
@@ -1587,7 +1593,7 @@
         <li>Jeder Export trägt eine <b>Export-ID</b>; Foto- und Dokument-Metadaten werden entfernt.</li></ul>
       <h3>Tastatur & Graph</h3>
       <p class="small"><b>Strg+Alt+L</b> sperrt sofort (Bildschirm leeren, abmelden). Esc schließt Dialoge. Im Graphen: Ziehen = verschieben, Mausrad = Zoom, Doppelklick = Knoten lösen.</p>
-      <p class="small muted">Version ${esc(state.meta.version)} · API-Dokumentation: <a href="/api/docs" target="_blank">/api/docs</a></p>`, `<button class="btn btn-primary" data-close>Verstanden</button>`);
+      <p class="small muted">Version ${esc(state.meta.version)} · API-Dokumentation: <a href="${P}/api/docs" target="_blank">/api/docs</a></p>`, `<button class="btn btn-primary" data-close>Verstanden</button>`);
   }
 
   // ------------------------------------------------------------------ Anmeldung
@@ -1599,6 +1605,7 @@
     const st = await api("GET", "/api/auth/state");
     state.auth = st;
     if (st.authenticated && st.state === "ok") { $("#auth-root").classList.add("hidden"); $("#auth-root").innerHTML = ""; return startApp(); }
+    if (EMBED) { location.href = "/security/login"; return; }  // eingebettet meldet nur die Fallakte an
     const root = $("#auth-root");
     root.classList.remove("hidden");
     const card = (inner) => { root.innerHTML = `<div class="auth-card"><div class="brand-big">${LOGO}<span><b>EagleEye</b> PersonOSINT</span></div>${inner}</div>`; const f = $("input", root); if (f) f.focus(); };
@@ -1682,6 +1689,16 @@
   function renderUserMenu() {
     const u = state.auth.user;
     const initials = u.display_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+    if (EMBED) {
+      $("#user-menu").innerHTML = `<button class="user-btn" id="um-btn" aria-haspopup="true"><span class="av">${esc(initials)}</span><span class="nm">${esc(u.display_name)}</span></button>
+      <div class="user-drop hidden" id="um-drop"><div class="who"><b>${esc(u.display_name)}</b><br><span class="muted">${esc(u.role_label)} · angemeldet über die Fallakte</span></div>
+      <a href="/">🏠 Arbeitsplatz</a><a href="/buero/konto">🔑 Mein Konto</a>${u.role === "admin" ? '<a href="#/admin/sources">⚙️ Verwaltung (Quellen, OPSEC)</a>' : ""}</div>`;
+      const d = $("#um-drop");
+      $("#um-btn").onclick = (e) => { e.stopPropagation(); d.classList.toggle("hidden"); };
+      document.addEventListener("click", () => d.classList.add("hidden"));
+      $("#btn-new-case").classList.add("hidden");
+      return;
+    }
     $("#user-menu").innerHTML = `<button class="user-btn" id="um-btn" aria-haspopup="true"><span class="av">${esc(initials)}</span><span class="nm">${esc(u.display_name)}</span></button>
       <div class="user-drop hidden" id="um-drop"><div class="who"><b>${esc(u.display_name)}</b><br><span class="muted">${esc(u.role_label)} · @${esc(u.username)}</span></div>
       <button id="um-lock">🔒 Sofort sperren <span class="small muted">(Strg+Alt+L)</span></button>
@@ -1811,7 +1828,7 @@
           <label class="field"><span>Akzentfarbe (Überschriften)</span><input name="color" type="color" value="${esc(b.color || "#0f2a4a")}" style="width:90px;height:38px;padding:2px"></label>
           <label class="field"><span>Hinweis / Haftungsausschluss</span><textarea name="disclaimer" placeholder="z. B. Dieses Dossier beruht auf öffentlich zugänglichen Quellen …">${esc(b.disclaimer || "")}</textarea></label>
           <button class="btn btn-primary">Speichern</button></form></div>
-        <div class="card"><h2>Logo</h2>${b.has_logo ? `<img src="/api/branding/logo?${Date.now()}" alt="Logo" style="max-width:100%;max-height:120px;border:1px solid var(--line);border-radius:8px;padding:.5rem;background:#fff">` : '<div class="muted small">Kein Logo hinterlegt.</div>'}
+        <div class="card"><h2>Logo</h2>${b.has_logo ? `<img src="${P}/api/branding/logo?${Date.now()}" alt="Logo" style="max-width:100%;max-height:120px;border:1px solid var(--line);border-radius:8px;padding:.5rem;background:#fff">` : '<div class="muted small">Kein Logo hinterlegt.</div>'}
           <div class="row" style="margin-top:.6rem"><label class="btn btn-sm">⬆ Logo hochladen (PNG/JPG)<input type="file" id="br-logo" accept="image/png,image/jpeg" hidden></label>
           ${b.has_logo ? '<button class="btn btn-sm btn-danger" id="br-del">Entfernen</button>' : ""}</div>
           <p class="small muted">Metadaten des Bildes werden entfernt; das Logo wird auf max. 1200×400 Pixel verkleinert.</p></div></div>`;
@@ -1826,7 +1843,7 @@
         ${sys.backup_passphrase ? "Geschützt mit Passphrase." : "Geschützt mit dem Anwendungsschlüssel – Schlüsseldatei getrennt aufbewahren!"}
         Wiederherstellen per Kommandozeile: <code>python -m personosint restore DATEI</code>.</p>
         <table class="tbl"><tr><th>Datei</th><th>Größe</th><th>Erstellt</th><th></th></tr>
-        ${list.map((b) => `<tr><td><code>${esc(b.name)}</code></td><td>${Math.round(b.size / 1024)} KB</td><td>${fmtTs(b.created_at)}</td><td><a class="btn btn-sm" href="/api/admin/backups/${encodeURIComponent(b.name)}">⬇ Herunterladen</a></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Noch keine Sicherung.</td></tr>'}</table></div>`;
+        ${list.map((b) => `<tr><td><code>${esc(b.name)}</code></td><td>${Math.round(b.size / 1024)} KB</td><td>${fmtTs(b.created_at)}</td><td><a class="btn btn-sm" href="${P}/api/admin/backups/${encodeURIComponent(b.name)}">⬇ Herunterladen</a></td></tr>`).join("") || '<tr><td colspan="4" class="muted">Noch keine Sicherung.</td></tr>'}</table></div>`;
       $("#bk-now").onclick = async (ev) => {
         ev.target.disabled = true; ev.target.innerHTML = '<span class="spinner"></span> Sichere …';
         try { const r = await guard(() => api("POST", "/api/admin/backups")); toast(`Sicherung erstellt und geprüft (${r.tables.cases} Fälle)`, "ok"); } catch (_) { /* gemeldet */ }
@@ -1841,7 +1858,7 @@
         : '<span class="badge b-grey" title="Auf dieser Installation noch nie geprüft">noch nicht geprüft</span>';
       const checked = d.sources.filter((x) => x.health), okN = checked.filter((x) => x.health.state === "ok").length, errN = checked.filter((x) => x.health.state === "fehler").length;
       el.innerHTML = `<div class="card"><div class="card-head"><h2>🩺 Quellen-Prüfung</h2><div class="right"><button class="btn btn-primary" id="src-check">Alle Quellen prüfen</button>
-          <a class="btn" href="/api/admin/sources/report.md">⬇ Prüfbericht</a></div></div>
+          <a class="btn" href="${P}/api/admin/sources/report.md">⬇ Prüfbericht</a></div></div>
         <p class="small muted">Ruft jede Quelle einmal mit einer unkritischen Testabfrage über den Standard-Netzausgang auf und zeigt, welche Quellen <b>auf diesem Rechner wirklich antworten</b>. Dauert 1–3 Minuten; es wird nichts in Fälle geschrieben.</p>
         <div id="src-check-res" class="small">${checked.length ? `Letzte Prüfung: <b>${okN}</b> von ${d.sources.length} Quellen liefern Treffer${errN ? `, <b style="color:var(--red)">${errN} mit Fehler</b>` : ""}.` : "Noch keine Prüfung auf dieser Installation – bis dahin ist offen, welche Quellen antworten."}</div></div>
       <div class="card"><div class="card-head"><h2>Online-Quellen (${d.sources.filter((x) => !x.local).length})</h2><span class="right small muted">Schlüssel werden verschlüsselt gespeichert und nie angezeigt.</span></div>
@@ -2045,6 +2062,13 @@
   }
 
   async function init() {
+    if (EMBED) {
+      document.body.classList.add("embedded");
+      const back = document.createElement("a");
+      back.className = "btn btn-ghost-light"; back.href = "/"; back.textContent = "← Arbeitsplatz";
+      back.title = "Zurück zur EagleEye-Fallakte";
+      $(".topbar-actions").prepend(back);
+    }
     $("#btn-new-case").onclick = openNewCase;
     $("#btn-help").onclick = openHelp;
     document.addEventListener("keydown", (e) => { if (e.ctrlKey && e.altKey && (e.key === "l" || e.key === "L") && state.auth && state.auth.authenticated) { e.preventDefault(); quickLock(); } });

@@ -21,8 +21,6 @@ ENTRIES = {
     "datenordner": "EagleEye – Arbeitsordner wählen",
     "diagnose": "EagleEye – Startdiagnose",
     "vault": "EagleEye Vault – Fenster offen lassen, Schließen sperrt den Vault",
-    "personosint": "PersonOSINT",
-    "personosint-server": "PersonOSINT als Server im eigenen Netz",
     "quellen": "EagleEye – Quellen prüfen",
     "analyse": "EagleEye Analyse-Arbeitsplatz",
     "forschung": "EagleEye Forschungs-Brücke",
@@ -221,8 +219,6 @@ def main(argv: list[str] | None = None) -> int:
             "datenordner": lambda: _fallakte(app, ["--choose-workspace", *args.rest]),
             "diagnose": lambda: _fallakte(app, ["--diagnose", *args.rest]),
             "vault": lambda: _personosint(["vault", *args.rest]),
-            "personosint": lambda: _personosint(args.rest),
-            "personosint-server": lambda: _personosint(["--server", "--no-browser", *args.rest]),
             "quellen": lambda: _quellen(app),
             "analyse": lambda: _analyse(app, args.rest),
             "forschung": lambda: _forschung(app),
@@ -231,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 - show a readable message instead of a vanishing window
         print(f"\n{ENTRIES[args.entry].split(' – ')[0]} konnte nicht starten ({type(exc).__name__}: {exc}).", flush=True)
         code = 1
-    if (code or args.entry in ("diagnose", "quellen", "personosint-server", "wiederherstellen")) and sys.stdin is not None and sys.stdin.isatty():
+    if (code or args.entry in ("diagnose", "quellen", "wiederherstellen")) and sys.stdin is not None and sys.stdin.isatty():
         try:
             input("\nZum Schließen die Eingabetaste drücken … ")
         except (EOFError, KeyboardInterrupt):

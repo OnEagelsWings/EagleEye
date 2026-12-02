@@ -250,7 +250,7 @@ from personosint.crypto import Fernet, Vault  # noqa: E402
 def _fake_eagleeye(monkeypatch):
     """open() startet die Fallakte; hier genügt ein Platzhalter (EagleEye ist in dieser Umgebung nicht installiert)."""
     module = types.ModuleType("eagleeye.interfaces.web.app500")
-    module.create_workspace_app500 = lambda base_dir: types.SimpleNamespace(state=types.SimpleNamespace(context=None), base=base_dir)
+    module.create_workspace_app500 = lambda base_dir, **_: types.SimpleNamespace(state=types.SimpleNamespace(context=None), base=base_dir)
     for name in ("eagleeye", "eagleeye.interfaces", "eagleeye.interfaces.web"):
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
     monkeypatch.setitem(sys.modules, "eagleeye.interfaces.web.app500", module)
@@ -325,7 +325,7 @@ def test_fallakte_recovery_survives_failed_application_start(tmp_path, monkeypat
     module = sys.modules["eagleeye.interfaces.web.app500"]
     real_factory = module.create_workspace_app500
 
-    def broken(base_dir):
+    def broken(base_dir, **_):
         raise RuntimeError("Start fehlgeschlagen")
     monkeypatch.setattr(module, "create_workspace_app500", broken)
     with pytest.raises(RuntimeError):

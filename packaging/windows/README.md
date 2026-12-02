@@ -15,13 +15,14 @@ signiert), dazu alle Bibliotheken in fest geprüften Versionen.
 |---|---|
 | EagleEye Fallakte | 3 |
 | EagleEye Vault (empfohlen) | V |
-| PersonOSINT | 1 |
-| PersonOSINT als Server | 2 |
 | Quellen prüfen (Berichte unter *Dokumente\EagleEye\Quellenprüfung*) | 4 |
 | Anleitung, Betriebshandbuch Büro | 5 |
 | Forschungs-Brücke | 6 |
 | Analyse-Arbeitsplatz | 7 |
 | Werkzeuge → Arbeitsordner wählen, Startdiagnose | `EAGLEEYE_DATENORDNER_WAEHLEN.bat`, `EAGLEEYE_START_DIAGNOSE.bat` |
+
+Die Personenrecherche (früher die Einträge *PersonOSINT* und *PersonOSINT als Server*, im alten Startmenü 1 und 2)
+ist Teil der Fallakte: im Auftrag Menü **Recherche → Personenrecherche**. Eine eigene Anmeldung gibt es dafür nicht mehr.
 
 Jeder Eintrag öffnet ein Konsolenfenster. Solange es offen ist, läuft der jeweilige Teil. Schließen beendet ihn.
 

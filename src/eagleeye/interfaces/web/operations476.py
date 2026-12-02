@@ -94,6 +94,7 @@ MENU = [
     ("Büro", "Einstellungen", "/buero/einstellungen", False, lambda u: u.get("global_role") == "system_administrator"),
     ("Auftrag", "Auftragsakte", "/buero/auftrag", True, None),
     ("Auftrag", "Geführter Ablauf", "/workbench", True, None),
+    ("Recherche", "Personenrecherche", "/workbench/personen", True, None),
     ("Recherche", "Quellen & Personen", "/workbench/public-sources", True, None),
     ("Recherche", "Suchhinweise", "/workbench/leads483", True, None),
     ("Recherche", "Dork-Suche", "/workbench/dorks482", True, None),
