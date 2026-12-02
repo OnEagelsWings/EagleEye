@@ -1,4 +1,4 @@
-<#
+﻿<#
   EagleEye – eigenes Signierzertifikat für das Büro erzeugen (einmalig, auf dem Rechner, der signiert).
 
   - Der private Schlüssel bleibt im Zertifikatsspeicher dieses Windows-Benutzers und ist NICHT exportierbar.

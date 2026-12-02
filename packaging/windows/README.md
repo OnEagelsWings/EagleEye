@@ -62,7 +62,20 @@ Arbeitsordner über dieselbe Einstellung, der Vault liegt am selben Ort.
 
 Das Setup aus GitHub ist zunächst **unsigniert**. Für den eigenen Bürobetrieb genügt ein selbst erzeugtes
 Zertifikat. Der private Schlüssel bleibt auf **einem** Büro-Rechner und gelangt nie zu GitHub. Die Skripte
-liegen in `packaging/windows/signing/`:
+liegen in `packaging/windows/signing/` und jedem Release als `EagleEye-Buero-Signierung.zip` bei.
+
+**Kurzweg (empfohlen):** Die ZIP auf dem Büro-PC, der signiert, entpacken und **`Buero-Signierung.bat`**
+doppelklicken.
+- Beim ersten Mal fragt das Skript nach dem Büronamen und erzeugt das Zertifikat. Der Schlüssel ist nicht
+  exportierbar und bleibt im Zertifikatsspeicher dieses Windows-Benutzers.
+- Es trägt das Zertifikat auf diesem PC als vertrauenswürdig ein; Windows fragt einmal nach.
+- Danach lädt es das neueste Setup samt Prüfsumme aus GitHub, prüft und signiert es mit Zeitstempel. Eine
+  bestimmte Version: `Buero-Release-signieren.ps1 -Version 500.0.18`; ein schon geladenes Setup:
+  `-Setup <Pfad>`.
+- Ergebnis in *Dokumente\EagleEye\Setup-signiert*: das signierte Setup, `EagleEye-Buero-Signatur.cer` und
+  der Fingerabdruck für die anderen Büro-Rechner (dort einmal Schritt 2 unten).
+
+Die Einzelschritte, die das Skript nacheinander ausführt:
 
 1. Einmalig auf dem Rechner, der signiert:
    `Buero-Zertifikat-erstellen.ps1 -Name "<Name des Büros>"`. Den angezeigten Fingerabdruck notieren.

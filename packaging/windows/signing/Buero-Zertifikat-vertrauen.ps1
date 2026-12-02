@@ -1,4 +1,4 @@
-<#
+﻿<#
   EagleEye – öffentliches Büro-Zertifikat auf einem Büro-Rechner als vertrauenswürdig eintragen.
 
   Danach zeigt Windows bei EagleEye-Setup-…exe Ihren Büronamen als Herausgeber und erkennt jede
