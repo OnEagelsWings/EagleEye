@@ -120,7 +120,10 @@ class Personen:
         from eagleeye.infrastructure.providers.personosint_bridge import _personosint
 
         try:
-            return _personosint() is not None
+            if _personosint() is None:
+                return False
+            import personosint.api  # noqa: F401  # prüft auch die Bibliotheken der Oberfläche (z. B. python-docx)
+            return True
         except Exception:  # noqa: BLE001 - unvollständige Installation: Hinweis statt Absturz
             return False
 

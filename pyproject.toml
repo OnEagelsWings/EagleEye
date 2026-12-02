@@ -33,6 +33,10 @@ dependencies = [
   "rapidfuzz>=3.9,<4",
   "anyascii>=0.3.2,<1",
   "networkx>=3.3,<4",
+  # Personenrecherche (PersonOSINT) ist Teil der Fallakte: Dossier, QR-Code, PDF-Vorschau
+  "python-docx>=1.1,<2",
+  "segno>=1.6,<2",
+  "pypdfium2>=4.30,<6",
 ]
 
 [project.scripts]
