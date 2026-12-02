@@ -5,6 +5,11 @@ name: EagleEye Windows-Installer
 # Neustart und Datenerhalt, aktualisiert und deinstalliert es wieder.
 on:
   workflow_dispatch:
+    inputs:
+      veroeffentlichen:
+        description: 'Geprüftes Setup als GitHub-Release (Testversion) veröffentlichen – nur auf main'
+        type: boolean
+        default: false
   push:
     paths:
       - 'packaging/windows/**'
@@ -24,6 +29,8 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 90
+    outputs:
+      app: ${{ steps.v.outputs.app }}
     defaults:
       run:
         shell: pwsh
@@ -245,3 +252,41 @@ jobs:
             build/install-*.log
           if-no-files-found: warn
           retention-days: 30
+
+  # Nur auf ausdrücklichen Wunsch, nur von main und nur, wenn alle Prüfungen oben bestanden sind:
+  # das geprüfte Setup samt Prüfsumme als Release (Testversion) – dauerhaft herunterladbar.
+  release:
+    needs: installer
+    if: github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: EagleEye-Windows-Setup-${{ needs.installer.outputs.app }}
+          path: paket
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ needs.installer.outputs.app }}
+        run: |
+          set -euo pipefail
+          setup=$(find paket -name 'EagleEye-Setup-*.exe' | head -1)
+          test -n "$setup"
+          sha=$(tr -d '\r' < "$setup.sha256" | cut -d' ' -f1)
+          test "$sha" = "$(sha256sum "$setup" | cut -d' ' -f1)"   # Prüfsumme des geprüften Setups stimmt
+          cat > notes.md <<NOTES
+          **Testversion EagleEye $APP** (Commit ${GITHUB_SHA::7}) – vor der Veröffentlichung im GitHub-Lauf installiert,
+          gestartet, aktualisiert und deinstalliert.
+
+          - Installation: \`$(basename "$setup")\` herunterladen und ausführen; Python muss nicht installiert sein.
+          - Prüfsumme (SHA-256): \`$sha\` – unter Windows prüfen mit \`certutil -hashfile <Datei> SHA256\`.
+          - Das Setup ist nicht signiert; Windows SmartScreen fragt deshalb nach („Weitere Informationen“ → „Trotzdem ausführen“).
+            Mit eigenem Büro-Zertifikat signieren: \`packaging/windows/signing/\`.
+          - Bedienung: Betriebshandbuch Büro (im Startmenü unter EagleEye).
+
+          Entwicklungsstand, keine Produktivfreigabe: nur mit Test- oder öffentlichen Daten arbeiten.
+          NOTES
+          gh release create "v$APP" "$setup" "$setup.sha256" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "EagleEye $APP – Testversion" --notes-file notes.md --prerelease
