@@ -2,7 +2,13 @@ import json
 from copy import deepcopy
 from unittest.mock import patch
 import pytest
-from eagleeye.interfaces.web.app474 import create_workspace_app474
+from eagleeye.interfaces.web.app471 import create_workspace_app471
+
+
+def create_workspace_app474(*, base_dir=None):
+    """Die Testschicht 474 war nur app471 mit Schaltern; dieselbe Konfiguration direkt (Stufe 1 der Verschlankung)."""
+    return create_workspace_app471(base_dir=base_dir, workspace_build='474.0', questions_enabled=True, hypotheses_enabled=True, review_matrix_enabled=True)
+
 from eagleeye.application.assistant471 import digest
 from eagleeye.application.review474 import review_items
 from test_build471_local_ai import workspace, csrf, reply, provider

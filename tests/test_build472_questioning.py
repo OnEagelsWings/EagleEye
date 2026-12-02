@@ -1,7 +1,13 @@
 from unittest.mock import patch
 import pytest
 from eagleeye.application.question472 import Answer472
-from eagleeye.interfaces.web.app472 import create_workspace_app472
+from eagleeye.interfaces.web.app471 import create_workspace_app471
+
+
+def create_workspace_app472(*, base_dir=None):
+    """Die Testschicht 472 war nur app471 mit Schaltern; dieselbe Konfiguration direkt (Stufe 1 der Verschlankung)."""
+    return create_workspace_app471(base_dir=base_dir, workspace_build='472.0', questions_enabled=True)
+
 from test_build471_local_ai import workspace, csrf, reply, provider
 
 
