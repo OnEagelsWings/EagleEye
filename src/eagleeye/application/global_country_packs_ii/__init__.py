@@ -1,2 +1,0 @@
-from eagleeye.application.build203.service import Build203GlobalCountryPacksIICoInvestigatorService
-__all__=['Build203GlobalCountryPacksIICoInvestigatorService']

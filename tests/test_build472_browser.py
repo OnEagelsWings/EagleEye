@@ -8,7 +8,13 @@ from urllib.parse import urlencode
 import pytest
 import uvicorn
 
-from eagleeye.interfaces.web.app472 import create_workspace_app472
+from eagleeye.interfaces.web.app471 import create_workspace_app471
+
+
+def create_workspace_app472(*, base_dir=None):
+    """Die Testschicht 472 war nur app471 mit Schaltern; dieselbe Konfiguration direkt (Stufe 1 der Verschlankung)."""
+    return create_workspace_app471(base_dir=base_dir, workspace_build='472.0', questions_enabled=True)
+
 
 
 def test_real_browser_question_review_anchor_and_mobile(tmp_path):
