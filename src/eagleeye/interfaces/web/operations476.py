@@ -100,6 +100,7 @@ MENU = [
     ("Recherche", "Dork-Suche", "/workbench/dorks482", True, None),
     ("Recherche", "Ermittlungsplan", "/workbench/plan496", True, None),
     ("Recherche", "EU-Ausschreibungen (TED)", "/workbench/ted", True, None),
+    ("Recherche", "Sach-/Unternehmens-/Vergaberecherche", "/workbench/sachrecherche", True, None),
     ("Recherche", "Darknet (Tor)", "/workbench/darknet", True, None),
     ("Belege", "Web-Belege", "/workbench/intel/web", True, None),
     ("Belege", "Dokumente", "/workbench/document", True, None),

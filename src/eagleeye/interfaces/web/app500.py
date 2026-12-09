@@ -47,6 +47,8 @@ def create_workspace_app500(*,base_dir=None,workspace_build="500.0",personen=Tru
     attach_personen(app, workspace_build, disabled="" if personen is True else str(personen or "Personenrecherche abgeschaltet."))
     from .retired500 import retire
     retire(app)
+    from .public_dossier import attach_public_dossier
+    attach_public_dossier(app, workspace_build)
     return app
 
 create_app=create_workspace_app500
