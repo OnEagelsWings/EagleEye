@@ -315,6 +315,11 @@ def create_app(data_dir: Path | str | None = None, http: Http | None = None, aut
                 "active_sessions": db.scalar("SELECT COUNT(*) AS n FROM sessions WHERE expires_at > ?", (now_iso(),)),
                 "users": len(auth.list_users()), "cases": db.scalar("SELECT COUNT(*) AS n FROM cases"), "warnings": warnings}
 
+    @app.get("/api/admin/case-reference-report")
+    def admin_case_reference_report(_: dict = Depends(admin_ok)) -> dict:
+        from .case_references import duplicate_report
+        return duplicate_report(db)
+
     @app.get("/api/admin/audit/verify")
     def admin_verify(_: dict = Depends(admin_ok)) -> dict:
         res = p.verify_audit()

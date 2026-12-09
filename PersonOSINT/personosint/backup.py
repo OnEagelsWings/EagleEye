@@ -18,12 +18,13 @@ from typing import Any
 
 from .crypto import MAGIC, InvalidToken, Vault, passphrase_fernet
 from .db import SCHEMA_VERSION, Database
+from .case_references import merge_counter
 
 HEADER_PASS = b"EEBAK1P"
 HEADER_KEY = b"EEBAK1K"
 #: Reihenfolge nach Fremdschlüsseln; Sitzungen werden bewusst nicht gesichert
 TABLE_ORDER = ["users", "cases", "case_members", "entities", "identifiers", "searches", "findings", "links",
-               "events", "tasks", "audit", "settings", "opsec_acks", "egress_log", "exports", "facts", "evidence", "watches", "notifications", "ai_drafts", "pivots", "correlation_rules", "personas", "persona_use"]
+               "events", "tasks", "audit", "settings", "opsec_acks", "egress_log", "exports", "facts", "evidence", "watches", "notifications", "ai_drafts", "pivots", "correlation_rules", "personas", "persona_use", "case_reference_counters"]
 
 
 #: Einstellungen, die verschlüsselt gespeichert werden (z. B. Proxy-Zugangsdaten)
@@ -158,10 +159,15 @@ def restore_backup(path: Path, db: Database, vault: Vault, data_dir: Path, passp
     with db.tx():
         if force:
             for table in reversed(TABLE_ORDER + ["sessions"]):
-                db.run_in_tx(f"DELETE FROM {table}")
+                if table != "case_reference_counters":
+                    db.run_in_tx(f"DELETE FROM {table}")
         for table in TABLE_ORDER:
             rows = json.loads(z.read(f"tables/{table}.json")) if f"tables/{table}.json" in z.namelist() else []
             if not rows:
+                continue
+            if table == "case_reference_counters":
+                for r in rows:
+                    merge_counter(db, int(r["year"]), int(r["last_number"]))
                 continue
             cols = [c for c in _columns(db, table) if c in rows[0]]
             sql = f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' for _ in cols)})"

@@ -17,6 +17,7 @@ from . import graph as g
 from .auth import SUPERVISORS
 from .crypto import Vault
 from .db import ConflictError, Database, now_iso
+from .case_references import reserve_reference
 from .matching import confidence_label, fold, normalize, score_candidate
 from . import opsec as ops
 from .opsec import DIRECT, EXPOSURE, LEVELS, SOURCE_EXPOSURE, EgressProfile, OpsecBlocked
@@ -678,10 +679,10 @@ class Platform:
             self.egress_profile(egress)
         restricted = bool(payload.get("restricted")) or lv.force_restricted
         year = datetime.now().year
-        count = (self.db.one("SELECT COUNT(*) AS n FROM cases WHERE reference LIKE ?", (f"EE-{year}-%",)) or {"n": 0})["n"]
+        reference = reserve_reference(self.db, year)
         ts = now_iso()
         cid = self.db.insert("cases", {
-            "reference": f"EE-{year}-{count + 1:04d}", "title": title, "case_type": ctype, "purpose": purpose,
+            "reference": reference, "title": title, "case_type": ctype, "purpose": purpose,
             "legal_basis": legal, "client": (payload.get("client") or "").strip(), "analyst": (payload.get("analyst") or "").strip(),
             "status": "offen", "notes": payload.get("notes") or "", "created_at": ts, "updated_at": ts,
             "owner_id": self._uid(), "due_date": (payload.get("due_date") or "").strip(),

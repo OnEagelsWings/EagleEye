@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from .case_references import REFERENCE_SCHEMA
+
 JSON_FIELDS = {"data", "reasons", "queries", "source_status", "sources", "facts_used", "checks", "meta", "snapshot", "pivot", "platforms"}
 
 # --------------------------------------------------------------------------- Schema-Migrationen
@@ -253,7 +255,7 @@ ALTER TABLE watches ADD COLUMN mode TEXT NOT NULL DEFAULT 'suche'
 """
 
 MIGRATIONS: list[tuple[int, str]] = [(1, MIGRATION_1), (2, MIGRATION_2), (3, MIGRATION_3), (4, MIGRATION_4), (5, MIGRATION_5), (6, MIGRATION_6),
-                                     (7, MIGRATION_7), (8, MIGRATION_8), (9, MIGRATION_9), (10, MIGRATION_10), (11, MIGRATION_11)]
+                                     (7, MIGRATION_7), (8, MIGRATION_8), (9, MIGRATION_9), (10, MIGRATION_10), (11, MIGRATION_11), (12, REFERENCE_SCHEMA)]
 SCHEMA_VERSION = MIGRATIONS[-1][0]
 
 
@@ -481,7 +483,7 @@ class Database:
         if self.dialect != "postgres":
             return
         for table in self.tables():
-            if table in {"schema_version", "settings", "case_members", "opsec_acks", "ref_datasets", "ref_terms", "ref_links"}:
+            if table in {"schema_version", "settings", "case_members", "opsec_acks", "ref_datasets", "ref_terms", "ref_links", "case_reference_counters"}:
                 continue
             with self.tx():
                 self._run(f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), COALESCE((SELECT MAX(id) FROM {table}), 0) + 1, false)")

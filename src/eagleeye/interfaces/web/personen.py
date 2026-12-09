@@ -19,7 +19,7 @@ import json
 import os
 import re
 import secrets
-import shutil
+import sqlite3
 import threading
 from datetime import datetime, timezone
 from html import escape
@@ -84,14 +84,8 @@ def _legacy_source() -> Path | None:
 
 def _adopt_legacy(target: Path) -> str:
     """Einmalig: Fälle der bisherigen Einzelinstallation übernehmen (Kopie, das Original bleibt unberührt)."""
-    source = _legacy_source()
-    if source is None or (target / "personosint.sqlite3").exists():
-        return ""
-    if not ((source / "personosint.sqlite3").is_file() and (source / "secret.key").is_file()):
-        return ""
-    shutil.copytree(source, target, dirs_exist_ok=True, ignore=shutil.ignore_patterns("backups", "*.lock", "*-journal"))
-    (target / "UEBERNOMMEN.txt").write_text(f"Übernommen aus {source} am {_now()}\n", encoding="utf-8")
-    return str(source)
+    from .legacy_adoption import adopt_legacy
+    return adopt_legacy(_legacy_source(), target)
 
 
 class Personen:
@@ -136,7 +130,10 @@ class Personen:
                 from personosint.config import Settings
 
                 self.data_dir.mkdir(parents=True, exist_ok=True)
-                self.adopted_from = _adopt_legacy(self.data_dir)
+                try:
+                    self.adopted_from = _adopt_legacy(self.data_dir)
+                except (OSError, ValueError, sqlite3.Error) as exc:
+                    raise HTTPException(503, "Altübernahme nicht abgeschlossen: " + str(exc)) from exc
                 settings = Settings(data_dir=self.data_dir, database_url="", key_file="", require_2fa=False,
                                     backup_dir="", backup_hour="", backup_passphrase="")
                 app = create_app(settings=settings, start_scheduler=self.scheduler, announce_setup=False)
